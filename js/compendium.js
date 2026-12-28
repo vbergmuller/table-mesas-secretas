@@ -21,6 +21,7 @@
   const esc = G.escapeHtml;
   const sfx = (name) => window.GrimorioSfx && window.GrimorioSfx.play(name);
   const CACHE_PREFIX = "grimorio_cmp_v3_";
+  const DATA_VER = "cmp3";
   const CATEGORIES = ["powers", "traits", "tags", "items", "rules"];
 
   /* ------------------------------------------------------------------------
@@ -94,7 +95,7 @@
       chunkWaiters[cat].push(finish);
 
       const s = document.createElement("script");
-      s.src = `./data/${cat}.js`;
+      s.src = `./data/${cat}.js?v=${DATA_VER}`;
       s.async = true;
       s.onload = () => {
         setTimeout(() => {
@@ -160,7 +161,7 @@
   }
 
   async function fetchCategoryNetwork(cat) {
-    const res = await fetch(`./data/${cat}.json`, { cache: "no-cache" });
+    const res = await fetch(`./data/${cat}.json?v=${DATA_VER}`, { cache: "no-cache" });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
     if (!Array.isArray(data)) throw new Error("JSON inválido");
@@ -805,13 +806,24 @@
     subSel.classList.toggle("view-hidden", isPowers);
   }
 
+  let renderSeq = 0;
+
   async function renderCompendium() {
     if (stage.classList.contains("view-hidden")) return;
+    const seq = ++renderSeq;
     syncTargetCharPermission();
 
     const cat = UI.tab;
     gridEl.innerHTML = `<div class="cmp-loading">Carregando compêndio oficial (${cat})...</div>`;
-    const data = await loadCategory(cat);
+    let data = [];
+    try {
+      data = await loadCategory(cat);
+    } catch (err) {
+      console.error("Compêndio: erro ao carregar categoria", cat, err);
+      gridEl.innerHTML = `<div class="cmp-empty">Erro ao carregar dados do Compêndio (${esc(cat)}). Verifique se a pasta <code>data/</code> foi enviada ao GitHub Pages.</div>`;
+      return;
+    }
+    if (seq !== renderSeq || stage.classList.contains("view-hidden")) return;
     populateDynamicSelects(cat, data);
 
     const q = norm(UI.search);
@@ -1005,8 +1017,9 @@
     tabsEl.querySelectorAll("[data-cmp-tab]").forEach((b) => {
       b.classList.toggle("active", b.dataset.cmpTab === UI.tab);
     });
+    const wasHidden = stage.classList.contains("view-hidden");
     G.showView("compendium");
-    renderCompendium();
+    if (!wasHidden) renderCompendium();
   }
 
   /* ------------------------------------------------------------------------
