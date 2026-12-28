@@ -1051,7 +1051,11 @@
         pinPlayerLoki: "LOKI",
         pinPlayerCiclope: "CICLOPE",
         pinPlayerWanda: "WANDA",
+        pinPlayerSlot4: "HERO4",
+        pinPlayerSlot5: "HERO5",
         pinGM: "MESTRE2026",
+        sinisterPlots: 0,
+        sinisterMax: 4,
 
         toastTimer: null,
         undoCallback: null,
@@ -1081,6 +1085,7 @@
       const mapStage = document.getElementById("mapStage");
       const boardStage = document.getElementById("boardStage");
       const compendiumStage = document.getElementById("compendiumStage");
+      const campaignStage = document.getElementById("campaignStage");
       const openMapFab = document.getElementById("openMapFab");
       const openMapFromMenuBtn = document.getElementById("openMapFromMenuBtn");
       const gmOpenMapBtn = document.getElementById("gmOpenMapBtn");
@@ -1092,6 +1097,12 @@
       const gmOpenCompendiumBtn = document.getElementById("gmOpenCompendiumBtn");
       const mapOpenCompendiumBtn = document.getElementById("mapOpenCompendiumBtn");
       const openCompendiumFab = document.getElementById("openCompendiumFab");
+      const openCampaignFromMenuBtn = document.getElementById("openCampaignFromMenuBtn");
+      const gmOpenCampaignBtn = document.getElementById("gmOpenCampaignBtn");
+      const mapOpenCampaignBtn = document.getElementById("mapOpenCampaignBtn");
+      const openCampaignFab = document.getElementById("openCampaignFab");
+      const sheetKarmaBtn = document.getElementById("sheetKarmaBtn");
+      const sheetKarmaVal = document.getElementById("sheetKarmaVal");
       const btnItens = document.getElementById("btnItens");
       const sheetAddPowerBtn = document.getElementById("sheetAddPowerBtn");
       const sheetEditPowersBtn = document.getElementById("sheetEditPowersBtn");
@@ -1300,11 +1311,57 @@
         }
       }
 
+      function getPortraitInitial(charId) {
+        if (charId === "wanda") return "W";
+        const def = CHARACTERS[charId];
+        const raw = String((def && def.firstName) || charId || "").trim();
+        const clean = raw
+          .normalize("NFD")
+          .replace(/[\u0300-\u036f]/g, "")
+          .replace(/[^A-Za-z0-9]/g, "");
+        return clean ? clean.charAt(0).toUpperCase() : "H";
+      }
+
+      function getAutoPortraitCandidates(charId) {
+        const def = CHARACTERS[charId];
+        const letter = getPortraitInitial(charId);
+        const list = [];
+        if (def && def.portraitUrl) {
+          const clean = sanitizeTokenUrl(def.portraitUrl);
+          if (clean) list.push(clean);
+        }
+        if (AUTO_ASSETS.portraits[charId]) {
+          AUTO_ASSETS.portraits[charId].forEach((p) => list.push(p));
+        }
+        const exts = ["png", "webp", "jpg", "jpeg"];
+        exts.forEach((ext) => {
+          list.push(`./Imagem do Personagem (${letter}).${ext}`);
+          list.push(`./Imagem do personagem (${letter}).${ext}`);
+        });
+        return Array.from(new Set(list));
+      }
+
+      function applyAllResolvedPortraitsToMenu() {
+        CHARACTER_IDS.forEach((charId) => {
+          applyResolvedPortraitToMenu(charId, resolvedAssets.portraits[charId] || null);
+        });
+      }
+
+      async function resolvePortraitForChar(charId) {
+        const url = await findFirstLocalImage(getAutoPortraitCandidates(charId));
+        resolvedAssets.portraits[charId] = url || null;
+        applyResolvedPortraitToMenu(charId, resolvedAssets.portraits[charId]);
+        if (state.activeCharId === charId) {
+          applyResolvedAssetsForSheet(charId);
+        }
+        return resolvedAssets.portraits[charId];
+      }
+
       async function autoLoadAssets() {
         const [bgUrl, ...portraitResults] = await Promise.all([
           findFirstLocalImage(AUTO_ASSETS.sheetBackground),
           ...CHARACTER_IDS.map((charId) =>
-            findFirstLocalImage(AUTO_ASSETS.portraits[charId] || [])
+            findFirstLocalImage(getAutoPortraitCandidates(charId))
           )
         ]);
 
@@ -1368,6 +1425,7 @@
         if (state.activeView === "gm") return "Escudo do Mestre";
         if (state.activeView === "map") return "Mesa Tática";
         if (state.activeView === "compendium") return "Compêndio";
+        if (state.activeView === "campaign") return "Campanha & HQ";
         if (state.activeView === "board") {
           const bName =
             window.GrimorioBoard && typeof window.GrimorioBoard.getActiveBoardName === "function"
@@ -1384,9 +1442,14 @@
 
       function describeSessionRole() {
         if (state.sessionRole === "gm") return "Mestre";
-        if (state.sessionRole === "player_loki") return "Loki";
-        if (state.sessionRole === "player_ciclope") return "Ciclope";
-        if (state.sessionRole === "player_wanda") return "Wanda";
+        if (state.sessionRole && state.sessionRole.startsWith("player_")) {
+          const cid = state.sessionRole.slice(7);
+          if (CHARACTERS[cid]) return cid === "wanda" ? "Wanda" : CHARACTERS[cid].firstName;
+          if (window.GrimorioCampaign && typeof window.GrimorioCampaign.getPlayerUser === "function") {
+            const u = window.GrimorioCampaign.getPlayerUser(cid);
+            if (u) return u.playerName;
+          }
+        }
         return "Visitante";
       }
 
@@ -1513,7 +1576,11 @@
               pinPlayerLoki: state.pinPlayerLoki,
               pinPlayerCiclope: state.pinPlayerCiclope,
               pinPlayerWanda: state.pinPlayerWanda,
+              pinPlayerSlot4: state.pinPlayerSlot4,
+              pinPlayerSlot5: state.pinPlayerSlot5,
               pinGM: state.pinGM,
+              sinisterPlots: state.sinisterPlots,
+              sinisterMax: state.sinisterMax,
               updatedAt: Date.now()
             },
             { merge: true }
@@ -1647,84 +1714,8 @@
             }
           );
 
-          // Listener 1: Fichas dos personagens em tempo real (Loki, Ciclope e Wanda)
-          CHARACTER_IDS.forEach((charId) => {
-            const charRef = getCloudDoc("characters", charId);
-            fsMod.onSnapshot(
-              charRef,
-              (snap) => {
-                const c = charStates[charId];
-                if (!snap.exists()) {
-                  c.initialSynced = true;
-                  return;
-                }
-                const data = snap.data();
-                const oldSaude = c.saude;
-                if (typeof data.rank === "number") c.rank = Math.max(1, Math.min(6, Math.round(data.rank)));
-                if (typeof data.saudeMax === "number") c.saudeMax = Math.max(1, data.saudeMax);
-                if (typeof data.focusMax === "number") c.focusMax = Math.max(1, data.focusMax);
-                if (typeof data.saude === "number") c.saude = Math.max(-c.saudeMax, data.saude);
-                if (typeof data.focus === "number") c.focus = Math.max(-c.focusMax, data.focus);
-                if (typeof data.karma === "number") c.karma = Math.max(0, data.karma);
-                if (typeof data.concentrating === "boolean") c.concentrating = data.concentrating;
-                if (typeof data.concentrationPower === "string") c.concentrationPower = data.concentrationPower;
-                if (typeof data.tokenUrl === "string") c.tokenUrl = sanitizeTokenUrl(data.tokenUrl);
-                let modularChanged = false;
-                if (Array.isArray(data.powerIds)) { c.powerIds = data.powerIds.filter((x) => typeof x === "string"); modularChanged = true; }
-                if (Array.isArray(data.traitIds)) { c.traitIds = data.traitIds.filter((x) => typeof x === "string"); modularChanged = true; }
-                if (Array.isArray(data.tagIds)) { c.tagIds = data.tagIds.filter((x) => typeof x === "string"); modularChanged = true; }
-                if (Array.isArray(data.itemIds)) { c.itemIds = data.itemIds.filter((x) => typeof x === "string"); modularChanged = true; }
-                if (Array.isArray(data.customPowers)) { c.customPowers = data.customPowers; modularChanged = true; }
-                if (Array.isArray(data.customTraits)) { c.customTraits = data.customTraits; modularChanged = true; }
-                if (Array.isArray(data.customTags)) { c.customTags = data.customTags; modularChanged = true; }
-                if (Array.isArray(data.customItems)) { c.customItems = data.customItems; modularChanged = true; }
-                if (data.powerNotes && typeof data.powerNotes === "object") { c.powerNotes = data.powerNotes; modularChanged = true; }
-                if (modularChanged && charId === state.activeCharId) {
-                  refreshActiveSheetModular();
-                }
-
-                const isRemoteDamage =
-                  c.initialSynced &&
-                  c.saude < oldSaude &&
-                  charId === state.activeCharId &&
-                  state.activeView === "sheet" &&
-                  c.concentrating &&
-                  c.saude > 0;
-
-                if (!c.initialSynced) {
-                  c.prevSaude = c.saude;
-                  c.prevFocus = c.focus;
-                  c.initialSynced = true;
-                }
-
-                syncCharUI(charId, false);
-
-                if (isRemoteDamage) {
-                  const dmg = oldSaude - c.saude;
-                  const suggestedTN = Math.max(10, Math.ceil(dmg / 2));
-                  showToast(
-                    `Dano recebido (−${dmg}) em Concentração! Realizar teste (NA ${suggestedTN})?`,
-                    () => {
-                      c.concTN = suggestedTN;
-                      openConcentrationModal();
-                    },
-                    "Testar Agora"
-                  );
-                }
-              },
-              (err) => {
-                console.error(`Erro no listener da ficha (${charId}):`, err);
-                if (err && err.code === "permission-denied") {
-                  updateConnectionUI(
-                    false,
-                    cloud.user ? cloud.user.uid : null,
-                    "Erro de permissão nas Regras do Firestore",
-                    "Publique as Regras do Firestore liberando /mesas/{mesaId}/{document=**} para request.auth != null."
-                  );
-                }
-              }
-            );
-          });
+          // Listener 1: Fichas dos personagens em tempo real (incluindo slots dinâmicos 04 e 05)
+          CHARACTER_IDS.forEach((charId) => attachCharCloudListener(charId));
 
           // Listener 2: Feed de ações ao vivo (ordena em memória para não exigir índices compostos)
           const logsRef = getCloudCollection("session_logs");
@@ -1788,11 +1779,24 @@
                 state.pinPlayerWanda = data.pinPlayerWanda.trim();
                 if (document.activeElement !== gmPinWandaInput) gmPinWandaInput.value = state.pinPlayerWanda;
               }
+              if (typeof data.pinPlayerSlot4 === "string" && data.pinPlayerSlot4.trim()) {
+                state.pinPlayerSlot4 = data.pinPlayerSlot4.trim();
+              }
+              if (typeof data.pinPlayerSlot5 === "string" && data.pinPlayerSlot5.trim()) {
+                state.pinPlayerSlot5 = data.pinPlayerSlot5.trim();
+              }
               if (typeof data.pinGM === "string" && data.pinGM.trim()) {
                 state.pinGM = data.pinGM.trim();
                 if (document.activeElement !== gmPinInput) gmPinInput.value = state.pinGM;
               }
+              if (typeof data.sinisterPlots === "number") {
+                state.sinisterPlots = Math.max(0, Math.min(12, Math.round(data.sinisterPlots)));
+              }
+              if (typeof data.sinisterMax === "number") {
+                state.sinisterMax = Math.max(1, Math.min(12, Math.round(data.sinisterMax)));
+              }
               renderGmInitiative();
+              emitCoreEvent("gm-state-sync", { sinisterPlots: state.sinisterPlots, sinisterMax: state.sinisterMax });
             },
             (err) => {
               console.error("Erro no listener do escudo do mestre:", err);
@@ -1824,11 +1828,163 @@
         }
       }
 
+      const attachedCharListeners = {};
+
+      function attachCharCloudListener(charId) {
+        if (attachedCharListeners[charId] || !cloud.ready || !cloud.db || !cloud.fs) return;
+        const c = charStates[charId];
+        if (!c) return;
+        const fsMod = cloud.fs;
+        const charRef = getCloudDoc("characters", charId);
+        attachedCharListeners[charId] = fsMod.onSnapshot(
+          charRef,
+          (snap) => {
+            const cur = charStates[charId];
+            if (!cur) return;
+            if (!snap.exists()) {
+              cur.initialSynced = true;
+              return;
+            }
+            const data = snap.data();
+            const oldSaude = cur.saude;
+            if (typeof data.rank === "number") cur.rank = Math.max(1, Math.min(6, Math.round(data.rank)));
+            if (typeof data.saudeMax === "number") cur.saudeMax = Math.max(1, data.saudeMax);
+            if (typeof data.focusMax === "number") cur.focusMax = Math.max(1, data.focusMax);
+            if (typeof data.saude === "number") cur.saude = Math.max(-cur.saudeMax, data.saude);
+            if (typeof data.focus === "number") cur.focus = Math.max(-cur.focusMax, data.focus);
+            if (typeof data.karma === "number") cur.karma = Math.max(0, data.karma);
+            if (typeof data.concentrating === "boolean") cur.concentrating = data.concentrating;
+            if (typeof data.concentrationPower === "string") cur.concentrationPower = data.concentrationPower;
+            if (typeof data.tokenUrl === "string") cur.tokenUrl = sanitizeTokenUrl(data.tokenUrl);
+            let modularChanged = false;
+            if (Array.isArray(data.powerIds)) { cur.powerIds = data.powerIds.filter((x) => typeof x === "string"); modularChanged = true; }
+            if (Array.isArray(data.traitIds)) { cur.traitIds = data.traitIds.filter((x) => typeof x === "string"); modularChanged = true; }
+            if (Array.isArray(data.tagIds)) { cur.tagIds = data.tagIds.filter((x) => typeof x === "string"); modularChanged = true; }
+            if (Array.isArray(data.itemIds)) { cur.itemIds = data.itemIds.filter((x) => typeof x === "string"); modularChanged = true; }
+            if (Array.isArray(data.customPowers)) { cur.customPowers = data.customPowers; modularChanged = true; }
+            if (Array.isArray(data.customTraits)) { cur.customTraits = data.customTraits; modularChanged = true; }
+            if (Array.isArray(data.customTags)) { cur.customTags = data.customTags; modularChanged = true; }
+            if (Array.isArray(data.customItems)) { cur.customItems = data.customItems; modularChanged = true; }
+            if (data.powerNotes && typeof data.powerNotes === "object") { cur.powerNotes = data.powerNotes; modularChanged = true; }
+            if (modularChanged && charId === state.activeCharId) {
+              refreshActiveSheetModular();
+            }
+
+            const isRemoteDamage =
+              cur.initialSynced &&
+              cur.saude < oldSaude &&
+              charId === state.activeCharId &&
+              state.activeView === "sheet" &&
+              cur.concentrating &&
+              cur.saude > 0;
+
+            if (!cur.initialSynced) {
+              cur.prevSaude = cur.saude;
+              cur.prevFocus = cur.focus;
+              cur.initialSynced = true;
+            }
+
+            syncCharUI(charId, false);
+
+            if (isRemoteDamage) {
+              const dmg = oldSaude - cur.saude;
+              const suggestedTN = Math.max(10, Math.ceil(dmg / 2));
+              showToast(
+                `Dano recebido (−${dmg}) em Concentração! Realizar teste (NA ${suggestedTN})?`,
+                () => {
+                  cur.concTN = suggestedTN;
+                  openConcentrationModal();
+                },
+                "Testar Agora"
+              );
+            }
+          },
+          (err) => {
+            console.error(`Erro no listener da ficha (${charId}):`, err);
+            if (err && err.code === "permission-denied") {
+              updateConnectionUI(
+                false,
+                cloud.user ? cloud.user.uid : null,
+                "Erro de permissão nas Regras do Firestore",
+                "Publique as Regras do Firestore liberando /mesas/{mesaId}/{document=**} para request.auth != null."
+              );
+            }
+          }
+        );
+      }
+
+      function registerDynamicCharacter(charId, defObj, initialVitals = null) {
+        if (!charId || !defObj) return;
+        CHARACTERS[charId] = { ...defObj, id: charId, isDynamicSlot: true };
+        if (!CHARACTER_IDS.includes(charId)) {
+          CHARACTER_IDS.push(charId);
+        }
+        if (!charStates[charId]) {
+          charStates[charId] = createInitialCharState(charId);
+        }
+        if (initialVitals && typeof initialVitals === "object") {
+          const c = charStates[charId];
+          if (typeof initialVitals.rank === "number") c.rank = initialVitals.rank;
+          if (typeof initialVitals.saudeMax === "number") c.saudeMax = initialVitals.saudeMax;
+          if (typeof initialVitals.saude === "number") c.saude = initialVitals.saude;
+          if (typeof initialVitals.focusMax === "number") c.focusMax = initialVitals.focusMax;
+          if (typeof initialVitals.focus === "number") c.focus = initialVitals.focus;
+          if (typeof initialVitals.karma === "number") c.karma = initialVitals.karma;
+          if (typeof initialVitals.tokenUrl === "string") c.tokenUrl = sanitizeTokenUrl(initialVitals.tokenUrl);
+          if (Array.isArray(initialVitals.powerIds)) c.powerIds = [...initialVitals.powerIds];
+          if (Array.isArray(initialVitals.traitIds)) c.traitIds = [...initialVitals.traitIds];
+          if (Array.isArray(initialVitals.tagIds)) c.tagIds = [...initialVitals.tagIds];
+          if (Array.isArray(initialVitals.itemIds)) c.itemIds = [...initialVitals.itemIds];
+        }
+        if (defObj.loginPin) {
+          if (charId === "slot4") state.pinPlayerSlot4 = String(defObj.loginPin).trim().toUpperCase() || "HERO4";
+          if (charId === "slot5") state.pinPlayerSlot5 = String(defObj.loginPin).trim().toUpperCase() || "HERO5";
+        }
+        attachCharCloudListener(charId);
+        buildMenuRoster();
+        buildGmPartyCards();
+        updateMenuRestrictions();
+        syncCharUI(charId, false);
+        resolvePortraitForChar(charId);
+        if (state.activeCharId === charId && state.activeView === "sheet") {
+          renderActiveSheet();
+        }
+        emitCoreEvent("roster-updated", { charId });
+      }
+
+      function unregisterDynamicCharacter(charId) {
+        if (["loki", "ciclope", "wanda"].includes(charId)) return;
+        const idx = CHARACTER_IDS.indexOf(charId);
+        if (idx >= 0) CHARACTER_IDS.splice(idx, 1);
+        delete CHARACTERS[charId];
+        delete charStates[charId];
+        delete resolvedAssets.portraits[charId];
+        if (attachedCharListeners[charId]) {
+          try { attachedCharListeners[charId](); } catch (e) {}
+          delete attachedCharListeners[charId];
+        }
+        if (state.activeCharId === charId) {
+          state.activeCharId = "loki";
+          if (state.activeView === "sheet") showView("menu");
+        }
+        buildMenuRoster();
+        buildGmPartyCards();
+        updateMenuRestrictions();
+        emitCoreEvent("roster-updated", { charId, removed: true });
+      }
+
       /* ==========================================================================
          8. RENDERIZAÇÃO DO MENU PRINCIPAL & MONITOR DO ESCUDO DO MESTRE
          ========================================================================== */
       function buildMenuRoster() {
         rosterGrid.innerHTML = "";
+        const pendingUsers =
+          window.GrimorioCampaign && typeof window.GrimorioCampaign.getPendingPlayerUsers === "function"
+            ? window.GrimorioCampaign.getPendingPlayerUsers()
+            : [];
+        const totalSlots = Math.max(5, CHARACTER_IDS.length + pendingUsers.length);
+        const statusEl = document.getElementById("menuStatusText");
+        if (statusEl) statusEl.textContent = `${CHARACTER_IDS.length} / ${totalSlots} FICHAS DISPONÍVEIS`;
 
         CHARACTER_IDS.forEach((charId) => {
           const def = CHARACTERS[charId];
@@ -1902,28 +2058,84 @@
           rosterGrid.appendChild(card);
         });
 
+        // Usuários criados pelo Mestre que ainda não montaram sua própria ficha
+        const pendingIds = new Set();
+        pendingUsers.forEach((u) => {
+          if (CHARACTER_IDS.includes(u.id)) return;
+          pendingIds.add(u.id);
+          const isOwner = state.sessionRole === `player_${u.id}`;
+          const isGMNow = state.sessionRole === "gm";
+          const canCreate = isOwner || isGMNow;
+          const card = document.createElement("article");
+          card.className = `roster-card locked${canCreate ? " is-user-ready" : ""}`;
+          card.dataset.pendingUser = u.id;
+          card.setAttribute("role", "button");
+          card.setAttribute("tabindex", "0");
+          card.innerHTML = `
+            <div class="locked-art-area">
+              <div class="locked-emblem" aria-hidden="true">${canCreate ? ICONS.star : ICONS.lock}</div>
+              <span class="locked-slot-code">${escapeHtml(u.slotLabel || "NOVO PLAYER")} • ${escapeHtml(u.playerName)}</span>
+            </div>
+            <div class="locked-info">
+              <div class="locked-title">${isOwner ? "+ CRIAR MINHA FICHA" : isGMNow ? "+ CRIAR FICHA" : "AGUARDANDO PLAYER"}</div>
+              <div class="locked-desc">${isOwner ? "Clique para montar seu herói d616" : `Reservado para ${escapeHtml(u.playerName)}`}</div>
+            </div>
+          `;
+          const trigger = () => {
+            if (canCreate && window.GrimorioCampaign && typeof window.GrimorioCampaign.openHeroWizard === "function") {
+              window.GrimorioCampaign.openHeroWizard(u.id);
+              return;
+            }
+            card.classList.remove("shake");
+            void card.offsetWidth;
+            card.classList.add("shake");
+            showToast(`Slot reservado para ${u.playerName} criar a própria ficha.`);
+          };
+          card.addEventListener("click", trigger);
+          card.addEventListener("keydown", (e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              trigger();
+            }
+          });
+          rosterGrid.appendChild(card);
+        });
+
         [4, 5].forEach((slotNum) => {
+          const sk = `slot${slotNum}`;
+          if (CHARACTER_IDS.includes(sk) || pendingIds.has(sk)) return;
           const locked = document.createElement("article");
           locked.className = "roster-card locked";
           locked.dataset.lockedSlot = String(slotNum);
           locked.setAttribute("role", "button");
           locked.setAttribute("tabindex", "0");
-          locked.setAttribute("aria-label", `Ficha em breve — Slot 0${slotNum}`);
+          locked.setAttribute("aria-label", `Ficha disponível — Slot 0${slotNum}`);
+          const isGMNow = state.sessionRole === "gm";
           locked.innerHTML = `
             <div class="locked-art-area">
-              <div class="locked-emblem" aria-hidden="true">${ICONS.lock}</div>
-              <span class="locked-slot-code">SLOT 0${slotNum} • SELADO</span>
+              <div class="locked-emblem" aria-hidden="true">${isGMNow ? ICONS.star : ICONS.lock}</div>
+              <span class="locked-slot-code">SLOT 0${slotNum} • ${isGMNow ? "LIBERAR" : "SELADO"}</span>
             </div>
             <div class="locked-info">
-              <div class="locked-title">EM BREVE</div>
-              <div class="locked-desc">Personagem em preparação</div>
+              <div class="locked-title">${isGMNow ? "+ NOVO PLAYER / HERÓI" : "EM BREVE"}</div>
+              <div class="locked-desc">${isGMNow ? "Criar usuário ou montar ficha" : "Personagem em preparação"}</div>
             </div>
           `;
           const triggerLocked = () => {
+            if (state.sessionRole === "gm" && window.GrimorioCampaign) {
+              if (typeof window.GrimorioCampaign.openSlotChoiceModal === "function") {
+                window.GrimorioCampaign.openSlotChoiceModal(slotNum);
+                return;
+              }
+              if (typeof window.GrimorioCampaign.openHeroWizard === "function") {
+                window.GrimorioCampaign.openHeroWizard(slotNum);
+                return;
+              }
+            }
             locked.classList.remove("shake");
             void locked.offsetWidth;
             locked.classList.add("shake");
-            showToast("Ficha ainda bloqueada — aguardando criação pelo Mestre.");
+            showToast("Ficha ainda bloqueada — o Mestre pode criar um usuário ou herói neste slot!");
           };
           locked.addEventListener("click", triggerLocked);
           locked.addEventListener("keydown", (e) => {
@@ -1934,10 +2146,15 @@
           });
           rosterGrid.appendChild(locked);
         });
+
+        // Reaplica imediatamente todas as imagens de retrato já resolvidas nos novos cards do Menu!
+        applyAllResolvedPortraitsToMenu();
       }
 
       function buildGmPartyCards() {
         gmPartyList.innerHTML = "";
+        const activeBadge = document.getElementById("gmActiveCountBadge");
+        if (activeBadge) activeBadge.textContent = `${CHARACTER_IDS.length} / 5 ATIVOS`;
 
         CHARACTER_IDS.forEach((charId) => {
           const def = CHARACTERS[charId];
@@ -1955,6 +2172,7 @@
                 </div>
               </div>
               <div style="display:flex; gap:5px; flex-shrink:0;">
+                ${def.isDynamicSlot ? `<button type="button" class="small-btn" data-gm-edit-slot="${charId}" title="Editar herói customizado">✎</button>` : ""}
                 <button type="button" class="small-btn" data-gm-token-cfg="${charId}" title="Configurar link do token quadrado no Grid">◼ Token</button>
                 <button type="button" class="small-btn" data-gm-open="${charId}">Ficha</button>
               </div>
@@ -2025,10 +2243,25 @@
         });
 
         [4, 5].forEach((slotNum) => {
-          const ph = document.createElement("div");
-          ph.className = "gm-slot-placeholder";
-          ph.innerHTML = `<span>Slot 0${slotNum}</span><span>Aguardando personagem</span>`;
+          if (CHARACTER_IDS.includes(`slot${slotNum}`)) return;
+          const ph = document.createElement("button");
+          ph.type = "button";
+          ph.className = "gm-slot-placeholder is-creatable";
+          ph.innerHTML = `<span>Slot 0${slotNum}</span><span>+ Criar Herói (d616)</span>`;
+          ph.addEventListener("click", () => {
+            if (window.GrimorioCampaign && typeof window.GrimorioCampaign.openHeroWizard === "function") {
+              window.GrimorioCampaign.openHeroWizard(slotNum);
+            }
+          });
           gmPartyList.appendChild(ph);
+        });
+
+        gmPartyList.querySelectorAll("[data-gm-edit-slot]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            if (window.GrimorioCampaign && typeof window.GrimorioCampaign.openHeroWizard === "function") {
+              window.GrimorioCampaign.openHeroWizard(btn.dataset.gmEditSlot);
+            }
+          });
         });
 
         gmPartyList.querySelectorAll("[data-gm-open]").forEach((btn) => {
@@ -2294,6 +2527,8 @@
         // Atualiza ficha aberta se for o personagem ativo
         if (charId === state.activeCharId) {
           sheetRankPill.textContent = `RANK ${c.rank}`;
+          if (sheetKarmaVal) sheetKarmaVal.textContent = String(c.karma);
+          if (sheetKarmaBtn) sheetKarmaBtn.classList.toggle("is-empty", c.karma <= 0);
           displaySaude.textContent = c.saude;
           displaySaudeMax.textContent = `/ ${c.saudeMax}`;
           displayFocus.textContent = c.focus;
@@ -2421,6 +2656,7 @@
         if (mapStage) mapStage.classList.toggle("view-hidden", viewName !== "map");
         if (boardStage) boardStage.classList.toggle("view-hidden", viewName !== "board");
         if (compendiumStage) compendiumStage.classList.toggle("view-hidden", viewName !== "compendium");
+        if (campaignStage) campaignStage.classList.toggle("view-hidden", viewName !== "campaign");
 
         const loggedIn = Boolean(state.sessionRole);
         const isGM = state.sessionRole === "gm";
@@ -2433,20 +2669,32 @@
         if (openMapFab) openMapFab.classList.toggle("view-hidden", viewName !== "sheet");
         if (openBoardFab) openBoardFab.classList.toggle("view-hidden", viewName !== "sheet");
         if (openCompendiumFab) openCompendiumFab.classList.toggle("view-hidden", viewName !== "sheet");
+        if (openCampaignFab) openCampaignFab.classList.toggle("view-hidden", viewName !== "sheet");
 
         if (loggedIn) {
+          const cidFromRole = state.sessionRole.startsWith("player_") ? state.sessionRole.slice(7) : null;
+          const roleChar = cidFromRole && CHARACTERS[cidFromRole];
+          const dynUser =
+            cidFromRole && window.GrimorioCampaign && typeof window.GrimorioCampaign.getPlayerUser === "function"
+              ? window.GrimorioCampaign.getPlayerUser(cidFromRole)
+              : null;
           const roleLabel = isGM
             ? "⚔ MESTRE"
-            : state.sessionRole === "player_ciclope"
-              ? "✦ CICLOPE"
-              : state.sessionRole === "player_wanda"
-                ? "✦ WANDA"
+            : roleChar
+              ? `✦ ${(cidFromRole === "wanda" ? "WANDA" : roleChar.firstName).toUpperCase()}`
+              : dynUser
+                ? `✦ ${dynUser.playerName.toUpperCase()}`
                 : "✦ LOKI";
           sessionPillText.textContent = `${roleLabel} • ${state.sessionDisplayName}`;
           menuEyebrow.textContent = isGM
             ? "MODO MESTRE • ACESSO COMPLETO AO GRUPO"
             : "PERFIL DE JOGADOR • ACESSO À SUA FICHA";
           updateMenuRestrictions();
+          if (viewName === "menu") {
+            buildMenuRoster();
+            updateMenuRestrictions();
+            CHARACTER_IDS.forEach((id) => syncCharUI(id, false));
+          }
         }
 
         if (viewName !== "sheet") {
@@ -2468,37 +2716,49 @@
         showToast("Sessão encerrada.");
       }
 
-      document.querySelectorAll("#loginRolesGrid .role-option-btn:not(:disabled)").forEach((btn) => {
-        btn.addEventListener("click", () => {
+      const loginRolesGridEl = document.getElementById("loginRolesGrid");
+      if (loginRolesGridEl) {
+        loginRolesGridEl.addEventListener("click", (e) => {
+          const btn = e.target.closest(".role-option-btn:not(:disabled)");
+          if (!btn) return;
           state.selectedLoginRole = btn.dataset.role;
-          document.querySelectorAll("#loginRolesGrid .role-option-btn").forEach((b) => {
+          loginRolesGridEl.querySelectorAll(".role-option-btn").forEach((b) => {
             b.classList.toggle("selected", b === btn);
           });
           loginErrorMsg.textContent = "";
-          const roleHint =
+          const cid = state.selectedLoginRole.startsWith("player_") ? state.selectedLoginRole.slice(7) : null;
+          const cDef = cid && CHARACTERS[cid];
+          loginPinInput.placeholder =
             state.selectedLoginRole === "gm"
               ? "Digite a chave do Mestre"
-              : state.selectedLoginRole === "player_ciclope"
-                ? "Digite a chave do jogador (Ciclope)"
-                : state.selectedLoginRole === "player_wanda"
-                  ? "Digite a chave da jogadora (Wanda)"
-                  : "Digite a chave do jogador (Loki)";
-          loginPinInput.placeholder = roleHint;
+              : cDef
+                ? `Digite a chave do jogador (${cDef.firstName})`
+                : "Digite a chave de acesso";
         });
-      });
+      }
 
       loginForm.addEventListener("submit", (e) => {
         e.preventDefault();
         const pin = (loginPinInput.value || "").trim().toUpperCase();
         const role = state.selectedLoginRole;
+        const dynPin =
+          window.GrimorioCampaign && typeof window.GrimorioCampaign.getExpectedPinForRole === "function"
+            ? window.GrimorioCampaign.getExpectedPinForRole(role)
+            : null;
         const expected = (
-          role === "gm"
-            ? state.pinGM
-            : role === "player_ciclope"
-              ? state.pinPlayerCiclope
-              : role === "player_wanda"
-                ? state.pinPlayerWanda
-                : state.pinPlayerLoki
+          dynPin != null
+            ? dynPin
+            : role === "gm"
+              ? state.pinGM
+              : role === "player_ciclope"
+                ? state.pinPlayerCiclope
+                : role === "player_wanda"
+                  ? state.pinPlayerWanda
+                  : role === "player_slot4"
+                    ? state.pinPlayerSlot4
+                    : role === "player_slot5"
+                      ? state.pinPlayerSlot5
+                      : state.pinPlayerLoki
         ).toUpperCase();
 
         if (!pin) {
@@ -2511,18 +2771,25 @@
         }
 
         state.sessionRole = role;
-        const charId =
-          role === "player_ciclope"
-            ? "ciclope"
-            : role === "player_wanda"
-              ? "wanda"
-              : "loki";
+        const roleSlotId = role.startsWith("player_") ? role.slice(7) : null;
+        const hasSheet = Boolean(roleSlotId && CHARACTERS[roleSlotId]);
+        const charId = hasSheet ? roleSlotId : "loki";
         state.activeCharId = charId;
         const charDef = CHARACTERS[charId];
+        const dynUser =
+          roleSlotId && window.GrimorioCampaign && typeof window.GrimorioCampaign.getPlayerUser === "function"
+            ? window.GrimorioCampaign.getPlayerUser(roleSlotId)
+            : null;
 
         state.sessionDisplayName =
           (loginNameInput.value || "").trim() ||
-          (role === "gm" ? "Mestre" : `Jogador (${charId === "wanda" ? "Wanda" : charDef.firstName})`);
+          (role === "gm"
+            ? "Mestre"
+            : hasSheet
+              ? `Jogador (${charId === "wanda" ? "Wanda" : charDef.firstName})`
+              : dynUser
+                ? dynUser.playerName
+                : "Novo Jogador");
         loginErrorMsg.textContent = "";
 
         renderActiveSheet();
@@ -2533,16 +2800,23 @@
           `${state.sessionDisplayName} entrou na mesa`,
           role === "gm"
             ? "Conectado como Mestre (Escudo liberado)."
-            : `Conectado como Jogador de ${charDef.fullName}.`,
-          role === "gm" ? "Mestre" : charDef.fullName
+            : hasSheet
+              ? `Conectado como Jogador de ${charDef.fullName}.`
+              : "Conectado como Novo Jogador — pronto para criar sua ficha d616!",
+          role === "gm" ? "Mestre" : hasSheet ? charDef.fullName : state.sessionDisplayName
         );
 
         showView(role === "gm" ? "gm" : "menu");
-        showToast(
-          role === "gm"
-            ? `Bem-vindo, ${state.sessionDisplayName}! Escudo do Mestre liberado.`
-            : `Bem-vindo, ${state.sessionDisplayName}! Ficha de ${charDef.fullName} liberada.`
-        );
+        if (role !== "gm" && !hasSheet && roleSlotId && window.GrimorioCampaign && typeof window.GrimorioCampaign.openHeroWizard === "function") {
+          showToast(`Bem-vindo, ${state.sessionDisplayName}! Monte sua ficha d616 agora.`);
+          setTimeout(() => window.GrimorioCampaign.openHeroWizard(roleSlotId), 180);
+        } else {
+          showToast(
+            role === "gm"
+              ? `Bem-vindo, ${state.sessionDisplayName}! Escudo do Mestre liberado.`
+              : `Bem-vindo, ${state.sessionDisplayName}! Ficha de ${charDef.fullName} liberada.`
+          );
+        }
       });
 
       menuLogoutBtn.addEventListener("click", logoutSession);
@@ -2570,6 +2844,11 @@
       if (gmOpenCompendiumBtn) gmOpenCompendiumBtn.addEventListener("click", () => openCmp("powers"));
       if (mapOpenCompendiumBtn) mapOpenCompendiumBtn.addEventListener("click", () => openCmp("powers"));
       if (openCompendiumFab) openCompendiumFab.addEventListener("click", () => openCmp("powers"));
+      if (openCampaignFromMenuBtn) openCampaignFromMenuBtn.addEventListener("click", () => showView("campaign"));
+      if (gmOpenCampaignBtn) gmOpenCampaignBtn.addEventListener("click", () => showView("campaign"));
+      if (mapOpenCampaignBtn) mapOpenCampaignBtn.addEventListener("click", () => showView("campaign"));
+      if (openCampaignFab) openCampaignFab.addEventListener("click", () => showView("campaign"));
+      if (sheetKarmaBtn) sheetKarmaBtn.addEventListener("click", () => openKarmaModal(state.activeCharId));
       if (sheetAddPowerBtn) sheetAddPowerBtn.addEventListener("click", () => openCmp("powers"));
       if (sheetEditPowersBtn) {
         sheetEditPowersBtn.addEventListener("click", () => {
@@ -3291,6 +3570,228 @@
         if (e.target === modalBackdrop) closeModal();
       });
 
+      const DEF_NAME_TO_ATTR = {
+        "corpo a corpo": "melee",
+        melee: "melee",
+        agilidade: "agility",
+        agility: "agility",
+        "resiliência": "resilience",
+        resilience: "resilience",
+        "vigilância": "vigilance",
+        vigilance: "vigilance",
+        ego: "ego",
+        "lógica": "logic",
+        logic: "logic"
+      };
+
+      function openKarmaModal(charId) {
+        const def = CHARACTERS[charId];
+        const c = charStates[charId];
+        if (!def || !c) return;
+        const canEdit = state.sessionRole === "gm" || state.sessionRole === `player_${charId}`;
+
+        const box = document.createElement("div");
+        box.className = "karma-modal-box";
+        box.innerHTML = `
+          <div class="karma-hero-readout">
+            <span class="karma-big-star">✦</span>
+            <div>
+              <div class="karma-big-val" id="kmVal">${c.karma}</div>
+              <div class="karma-big-sub">KARMA DISPONÍVEL (Início por sessão = Rank ${c.rank})</div>
+            </div>
+          </div>
+          <div class="karma-rules-mini">
+            • <strong>1 Karma → +1 Edge</strong> em qualquer rolagem sua ou de um aliado.<br />
+            • <strong>1 Karma → Recuperação</strong> (recupera Saúde ou Focus: dM × Rank + Bônus).<br />
+            • <strong>1 Karma → Atividade de Intervalo</strong> na Sede (HQ) da equipe.
+          </div>
+          ${
+            canEdit
+              ? `<div class="karma-btn-grid">
+                  <button type="button" class="small-btn accent" id="kmSpendEdge">✦ Gastar 1 Karma (Edge / Ajuda)</button>
+                  <button type="button" class="small-btn accent" id="kmRecover">✚ Descanso (1 Karma → Recuperar)</button>
+                  <button type="button" class="small-btn" id="kmPlus">+1 Karma (Recompensa)</button>
+                  <button type="button" class="small-btn danger" id="kmMinus">−1 Karma</button>
+                </div>`
+              : `<div class="map-muted">Somente o jogador dono ou o Mestre pode alterar o Karma.</div>`
+          }
+        `;
+
+        const refreshVal = () => {
+          const el = box.querySelector("#kmVal");
+          if (el) el.textContent = String(c.karma);
+        };
+
+        if (canEdit) {
+          box.querySelector("#kmSpendEdge").addEventListener("click", () => {
+            if (c.karma < 1) return showToast("Sem Karma disponível!");
+            c.karma -= 1;
+            syncCharUI(charId, true);
+            refreshVal();
+            logSessionEvent("vital", `${def.fullName} gastou 1 Karma (+1 Edge / Ajuda Heroica) — Restam ${c.karma}`, "Recurso de Karma (d616)", def.fullName);
+            showToast(`−1 Karma usado! Restam ${c.karma}.`);
+          });
+          box.querySelector("#kmRecover").addEventListener("click", () => {
+            if (c.karma < 1) return showToast("Sem Karma disponível!");
+            c.karma -= 1;
+            const dM = Math.floor(Math.random() * 6) + 1;
+            const mScore = dM === 1 ? 6 : dM;
+            const resAttr = (def.attributes.find((a) => a.id === "resilience") || { ability: 0 }).ability;
+            const vigAttr = (def.attributes.find((a) => a.id === "vigilance") || { ability: 0 }).ability;
+            const healHp = Math.max(1, mScore * c.rank + resAttr);
+            const healFp = Math.max(1, mScore * c.rank + vigAttr);
+            c.saude = Math.min(c.saudeMax, c.saude + healHp);
+            c.focus = Math.min(c.focusMax, c.focus + healFp);
+            syncCharUI(charId, true);
+            refreshVal();
+            logSessionEvent(
+              "vital",
+              `${def.fullName} gastou 1 Karma em Recuperação (+${healHp} Saúde, +${healFp} Focus)`,
+              `Dado Marvel: ${dM === 1 ? "M(6)" : dM} × Rank ${c.rank} | Saúde: ${c.saude}/${c.saudeMax} • Focus: ${c.focus}/${c.focusMax}`,
+              def.fullName
+            );
+            showToast(`Recuperado +${healHp} Saúde e +${healFp} Focus! (Restam ${c.karma} Karma)`);
+          });
+          box.querySelector("#kmPlus").addEventListener("click", () => {
+            c.karma += 1;
+            syncCharUI(charId, true);
+            refreshVal();
+            logSessionEvent("vital", `${def.fullName} ganhou +1 Karma (Total: ${c.karma})`, "Ação heroica / Recompensa", state.sessionRole === "gm" ? "Mestre" : def.fullName);
+          });
+          box.querySelector("#kmMinus").addEventListener("click", () => {
+            if (c.karma < 1) return;
+            c.karma -= 1;
+            syncCharUI(charId, true);
+            refreshVal();
+          });
+        }
+
+        openModal({
+          iconHtml: ICONS.star,
+          category: `Recurso Heroico • ${def.fullName}`,
+          title: "KARMA (d616)",
+          description: "Use Karma para virar rolagens críticas, ajudar aliados, recuperar Saúde/Focus ou realizar atividades na Sede.",
+          customEl: box,
+          actions: []
+        });
+      }
+
+      function createKarmaRollToggle(charId) {
+        const c = charStates[charId];
+        const wrap = document.createElement("label");
+        wrap.className = "karma-roll-toggle";
+        wrap.innerHTML = `
+          <input type="checkbox" ${!c || c.karma <= 0 ? "disabled" : ""} />
+          <span>✦ Gastar <strong>1 Karma</strong> (+1 Edge nesta rolagem)</span>
+          <span class="karma-roll-rem" data-k-rem>Disp: ${c ? c.karma : 0}</span>
+        `;
+        const chk = wrap.querySelector("input");
+        const rem = wrap.querySelector("[data-k-rem]");
+        return {
+          el: wrap,
+          isChecked: () => Boolean(chk.checked && c && c.karma > 0),
+          consumeIfChecked: (def) => {
+            if (!chk.checked || !c || c.karma <= 0) return false;
+            c.karma -= 1;
+            chk.checked = false;
+            if (rem) rem.textContent = `Disp: ${c.karma}`;
+            if (c.karma <= 0) chk.disabled = true;
+            syncCharUI(charId, true);
+            return true;
+          },
+          refresh: () => {
+            if (rem) rem.textContent = `Disp: ${c ? c.karma : 0}`;
+            chk.disabled = !c || c.karma <= 0;
+            if (chk.disabled) chk.checked = false;
+          }
+        };
+      }
+
+      function applyKarmaToMode(modeOrOpts, useKarma) {
+        if (!useKarma) return modeOrOpts;
+        if (typeof modeOrOpts === "object" && modeOrOpts !== null) {
+          return {
+            edges: Math.min(4, (modeOrOpts.edges || 0) + 1),
+            troubles: modeOrOpts.troubles || 0
+          };
+        }
+        if (modeOrOpts === "trouble") return { edges: 1, troubles: 1 };
+        if (modeOrOpts === "edge") return { edges: 2, troubles: 0 };
+        return { edges: 1, troubles: 0 };
+      }
+
+      function createGridTargetPicker({ charId, damageType = "health", vsDefense = "", drInput = null, onTargetChange = null }) {
+        const M = window.GrimorioMap;
+        const targets = M && typeof M.getTargetOptions === "function" ? M.getTargetOptions(`hero_${charId}`) : [];
+        if (!targets.length) return null;
+
+        const defKey = DEF_NAME_TO_ATTR[String(vsDefense || "").trim().toLowerCase()] || null;
+        const row = document.createElement("div");
+        row.className = "grid-target-picker";
+        row.innerHTML = `
+          <label class="grid-target-lbl">
+            <span>🎯 Alvo no Grid:</span>
+            <select class="init-input grid-target-sel">
+              <option value="">— Nenhum alvo (DR manual) —</option>
+              ${targets
+                .map((t) => {
+                  const drVal = damageType === "focus" ? t.drFocus : t.drHealth;
+                  const dVal = defKey && t.defenses && t.defenses[defKey] != null ? ` • Def ${t.defenses[defKey]}` : "";
+                  return `<option value="${escapeHtml(t.id)}">${escapeHtml(t.label)} (DR ${drVal}${dVal})</option>`;
+                })
+                .join("")}
+            </select>
+          </label>
+        `;
+        const sel = row.querySelector("select");
+
+        const getTarget = () => targets.find((t) => t.id === sel.value) || null;
+        sel.addEventListener("change", () => {
+          const t = getTarget();
+          if (t && drInput) {
+            drInput.value = String(damageType === "focus" ? t.drFocus : t.drHealth);
+          }
+          if (typeof onTargetChange === "function") onTargetChange(t);
+        });
+
+        return { el: row, getTarget, defKey };
+      }
+
+      function appendTargetApplyBox(resultArea, { target, defKey, rollTotal, vsDefense, damage, damageType, attackerName, actionName }) {
+        if (!target) return;
+        const M = window.GrimorioMap;
+        if (!M || typeof M.applyVitalDelta !== "function") return;
+        const defVal = defKey && target.defenses && target.defenses[defKey] != null ? target.defenses[defKey] : null;
+        const hitStatus =
+          defVal != null
+            ? rollTotal >= defVal
+              ? `<span class="hit-badge is-hit">✓ ACERTOU! (${rollTotal} ≥ Def ${defVal})</span>`
+              : `<span class="hit-badge is-miss">✕ ERROU (${rollTotal} &lt; Def ${defVal})</span>`
+            : `<span class="hit-badge">Alvo: ${escapeHtml(target.label)}</span>`;
+
+        const dmgLabel = damageType === "focus" ? "Focus" : "Saúde";
+        const bar = document.createElement("div");
+        bar.className = "grid-apply-bar";
+        bar.innerHTML = `
+          <div class="grid-apply-info">${hitStatus}</div>
+          ${
+            damage > 0
+              ? `<button type="button" class="small-btn accent" data-apply-grid-dmg>⚔ Aplicar −${damage} ${dmgLabel} em ${escapeHtml(target.label)}</button>`
+              : `<span class="map-muted">Dano 0 (bloqueado pela DR)</span>`
+          }
+        `;
+        const btn = bar.querySelector("[data-apply-grid-dmg]");
+        if (btn) {
+          btn.addEventListener("click", () => {
+            M.applyVitalDelta(target.id, damageType, -damage, `${attackerName} (${actionName})`);
+            btn.disabled = true;
+            btn.textContent = `✓ −${damage} ${dmgLabel} aplicado em ${target.label}`;
+            showToast(`Dano de −${damage} ${dmgLabel} aplicado diretamente em ${target.label} no Grid!`);
+          });
+        }
+        resultArea.appendChild(bar);
+      }
+
       function openAttributeModal(attr) {
         const charId = state.activeCharId;
         const def = getActiveCharDef();
@@ -3315,8 +3816,10 @@
             ? window.GrimorioDice.createEdgeTroubleControl()
             : null;
         const modeControlEl = attrEt ? attrEt.el : modeRow;
+        const karmaToggle = createKarmaRollToggle(charId);
 
         let drInput = null;
+        let targetPicker = null;
         if (isOffensive) {
           const drRow = document.createElement("div");
           drRow.className = "damage-controls-row";
@@ -3331,10 +3834,22 @@
           drInput.addEventListener("input", () => {
             if (lastRoll) renderRollAndDamage(lastRoll);
           });
+          targetPicker = createGridTargetPicker({
+            charId,
+            damageType: "health",
+            vsDefense: attr.id === "melee" ? "Corpo a Corpo" : attr.id === "agility" ? "Agilidade" : attr.id === "ego" ? "Ego" : "Lógica",
+            drInput,
+            onTargetChange: () => {
+              if (lastRoll) renderRollAndDamage(lastRoll);
+            }
+          });
           roller.appendChild(modeControlEl);
+          roller.appendChild(karmaToggle.el);
+          if (targetPicker) roller.appendChild(targetPicker.el);
           roller.appendChild(drRow);
         } else {
           roller.appendChild(modeControlEl);
+          roller.appendChild(karmaToggle.el);
         }
 
         const resultArea = document.createElement("div");
@@ -3385,8 +3900,9 @@
 
         function renderRollAndDamage(rollRes) {
           let dmgHtml = "";
+          let dmg = null;
           if (isOffensive) {
-            const dmg = computeAttrDamage(rollRes);
+            dmg = computeAttrDamage(rollRes);
             dmgHtml = renderDamageCardHtml(dmg, "Saúde", "");
           }
 
@@ -3397,14 +3913,29 @@
                  <div class="roll-total-line">Acerto (${rollRes.d1}+${rollRes.marvelScore}+${rollRes.d3} + ${attr.ability}): <strong>${rollRes.total}</strong></div>`;
 
           resultArea.innerHTML = `${diceHtml}${dmgHtml}`;
+          if (isOffensive && dmg && targetPicker && targetPicker.getTarget()) {
+            appendTargetApplyBox(resultArea, {
+              target: targetPicker.getTarget(),
+              defKey: targetPicker.defKey,
+              rollTotal: rollRes.total,
+              vsDefense: attr.label,
+              damage: dmg.finalDamage,
+              damageType: "health",
+              attackerName: def.fullName,
+              actionName: attr.label
+            });
+          }
         }
 
         function executeRoll() {
+          const usedKarma = karmaToggle.consumeIfChecked(def);
+          const effMode = applyKarmaToMode(attrEt ? attrEt.getValue() : state.rollMode, usedKarma);
           const res = roll3d6WithMode(
             attr.ability,
-            attrEt ? attrEt.getValue() : state.rollMode,
-            isOffensive ? null : { actor: def.fullName, title: attr.label }
+            effMode,
+            isOffensive ? null : { actor: def.fullName, title: attr.label + (usedKarma ? " (✦ Karma)" : "") }
           );
+          if (usedKarma) res.extraNote = (res.extraNote || "") + " • ✦ 1 Karma (+1 Edge)";
           lastRoll = res;
           renderRollAndDamage(res);
           const fantLabel = res.isUltimateFantastic ? " ✦ ULTIMATE FANTASTIC!" : res.isFantastic ? " ★ FANTASTIC!" : "";
@@ -3414,7 +3945,7 @@
             if (window.GrimorioDice && typeof window.GrimorioDice.showRollOverlay === "function") {
               window.GrimorioDice.showRollOverlay(res, {
                 actor: def.fullName,
-                title: attr.label,
+                title: attr.label + (usedKarma ? " (✦ Karma)" : ""),
                 damageText: `Dano: ${dmg.finalDamage}`
               });
             }
@@ -3574,11 +4105,15 @@
             updatePowerModes();
             box.appendChild(modeRow);
           }
+          const powerKarmaToggle = createKarmaRollToggle(charId);
+          box.appendChild(powerKarmaToggle.el);
 
           let drInput = null;
           let focusSlider = null;
           let focusBoostLabel = null;
           let formulaPreviewEl = null;
+          let powerTargetPicker = null;
+          const powerDmgType = atk.damageType === "focus" ? "focus" : "health";
 
           if (!atk.noDamage) {
             const drRow = document.createElement("div");
@@ -3595,6 +4130,16 @@
             drInput.addEventListener("input", () => {
               if (lastRoll) renderAttackResult(lastRoll, lastFocusBoostUsed);
             });
+            powerTargetPicker = createGridTargetPicker({
+              charId,
+              damageType: powerDmgType,
+              vsDefense: atk.vsDefense,
+              drInput,
+              onTargetChange: () => {
+                if (lastRoll) renderAttackResult(lastRoll, lastFocusBoostUsed);
+              }
+            });
+            if (powerTargetPicker) box.appendChild(powerTargetPicker.el);
             box.appendChild(drRow);
 
             if (atk.canBoostWithFocus) {
@@ -3649,12 +4194,13 @@
 
           function renderAttackResult(rollRes, focusExtraSpent) {
             let dmgBlock = "";
+            let dmg = null;
             if (atk.noDamage) {
               if (rollRes.isFantastic && atk.fantasticEffect) {
                 dmgBlock = `<div class="damage-effect-box" style="width:100%;"><strong>★ Efeito Fantástico:</strong> ${atk.fantasticEffect}</div>`;
               }
             } else {
-              const dmg = computePowerDamage(rollRes, focusExtraSpent);
+              dmg = computePowerDamage(rollRes, focusExtraSpent);
               dmgBlock = renderDamageCardHtml(
                 dmg,
                 atk.damageLabel || (atk.damageType === "focus" ? "Focus" : "Saúde"),
@@ -3669,6 +4215,18 @@
                    <div class="roll-total-line">Acerto: <strong>${rollRes.total}</strong> vs Defesa de ${atk.vsDefense}</div>`;
 
             resultArea.innerHTML = `${diceHtml}${dmgBlock}`;
+            if (dmg && powerTargetPicker && powerTargetPicker.getTarget()) {
+              appendTargetApplyBox(resultArea, {
+                target: powerTargetPicker.getTarget(),
+                defKey: powerTargetPicker.defKey,
+                rollTotal: rollRes.total,
+                vsDefense: atk.vsDefense,
+                damage: dmg.finalDamage,
+                damageType: powerDmgType,
+                attackerName: def.fullName,
+                actionName: power.name
+              });
+            }
           }
 
           function executePowerAttack() {
@@ -3691,7 +4249,10 @@
               syncCharUI(charId, true);
             }
 
-            const res = roll3d6WithMode(attrObj.ability, powerEt ? powerEt.getValue() : powerMode);
+            const usedKarma = powerKarmaToggle.consumeIfChecked(def);
+            const effMode = applyKarmaToMode(powerEt ? powerEt.getValue() : powerMode, usedKarma);
+            const res = roll3d6WithMode(attrObj.ability, effMode);
+            if (usedKarma) res.extraNote = (res.extraNote || "") + " • ✦ 1 Karma (+1 Edge)";
             lastRoll = res;
             lastFocusBoostUsed = extraFocus;
             renderAttackResult(res, extraFocus);
@@ -4560,6 +5121,17 @@
         pushGmStateToCloud,
         pushPresenceToCloud,
         openCharacterSheet,
+        openKarmaModal,
+        registerDynamicCharacter,
+        unregisterDynamicCharacter,
+        attachCharCloudListener,
+        buildMenuRoster,
+        buildGmPartyCards,
+        updateMenuRestrictions,
+        renderActiveSheet,
+        resolvePortraitForChar,
+        applyAllResolvedPortraitsToMenu,
+        sanitizeTokenUrl,
         getCloudDoc,
         getCloudCollection,
         getCurrentTurnEntry,

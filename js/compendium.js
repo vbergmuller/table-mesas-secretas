@@ -21,7 +21,7 @@
   const esc = G.escapeHtml;
   const sfx = (name) => window.GrimorioSfx && window.GrimorioSfx.play(name);
   const CACHE_PREFIX = "grimorio_cmp_v3_";
-  const DATA_VER = "cmp3";
+  const DATA_VER = "cmp5";
   const CATEGORIES = ["powers", "traits", "tags", "items", "rules"];
 
   /* ------------------------------------------------------------------------
@@ -719,6 +719,16 @@
     const role = G.state.sessionRole || "";
     const isGM = role === "gm";
     if (openGmBtn) openGmBtn.classList.toggle("view-hidden", !isGM);
+    if (targetSel) {
+      const existingVals = [...targetSel.options].map((o) => o.value).join(",");
+      const desiredVals = G.CHARACTER_IDS.join(",");
+      if (existingVals !== desiredVals) {
+        targetSel.innerHTML = G.CHARACTER_IDS.map((cid) => {
+          const def = G.CHARACTERS[cid];
+          return `<option value="${esc(cid)}">${esc(def.fullName)}</option>`;
+        }).join("");
+      }
+    }
     if (!isGM && role.startsWith("player_")) {
       UI.targetCharId = role.slice(7);
       if (targetSel) {

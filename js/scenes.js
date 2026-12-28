@@ -87,6 +87,8 @@
       cols,
       rows,
       scaleNote: String(d.scaleNote || "1 espaço ≈ 2 m").slice(0, 40),
+      audioPreset: String(d.audioPreset || "").slice(0, 32),
+      audioUrl: sanitizeMapUrl(d.audioUrl || ""),
       fogEnabled: Boolean(d.fogEnabled),
       fogHidden: Array.isArray(d.fogHidden) ? d.fogHidden.filter((k) => typeof k === "string").slice(0, 3600) : [],
       tokens: Array.isArray(d.tokens) ? d.tokens.slice(0, 80) : [],
@@ -242,6 +244,13 @@
     }
 
     await MapAPI.loadSceneToBoard(target);
+    if (
+      (target.audioPreset || target.audioUrl) &&
+      window.GrimorioCampaign &&
+      typeof window.GrimorioCampaign.applySceneAudio === "function"
+    ) {
+      window.GrimorioCampaign.applySceneAudio(target);
+    }
     G.showToast(`Cena "${target.name}" ativada para toda a mesa!`);
   }
 
@@ -611,6 +620,19 @@
         <label class="map-field span-2">Escala
           <input type="text" class="init-input" id="scScale" maxlength="40" value="${esc(base.scaleNote || "1 espaço ≈ 2 m")}" />
         </label>
+        <label class="map-field">Trilha / Clima da Cena
+          <select class="init-input" id="scAudioPreset">
+            <option value=""${!base.audioPreset ? " selected" : ""}>Sem mudança de áudio</option>
+            <option value="battle"${base.audioPreset === "battle" ? " selected" : ""}>⚔ Batalha Épica</option>
+            <option value="investigation"${base.audioPreset === "investigation" ? " selected" : ""}>🔍 Investigação Sombria</option>
+            <option value="doomstadt"${base.audioPreset === "doomstadt" ? " selected" : ""}>👑 Doomstadt / Tensão</option>
+            <option value="battleworld"${base.audioPreset === "battleworld" ? " selected" : ""}>🌌 Espaço / Battleworld</option>
+            <option value="custom"${base.audioPreset === "custom" ? " selected" : ""}>🎵 Link customizado (MP3/YouTube)</option>
+          </select>
+        </label>
+        <label class="map-field">Link de Áudio (opcional)
+          <input type="text" class="init-input" id="scAudioUrl" maxlength="320" placeholder="https://... (MP3 ou YouTube)" value="${esc(base.audioUrl || "")}" />
+        </label>
         ${
           !isEdit
             ? `<label class="map-field span-2">Distribuição Inicial de Tokens
@@ -671,6 +693,8 @@
             const cols = clampInt(colsIn.value, 5, 60, 20);
             const rows = clampInt(rowsIn.value, 5, 60, 14);
             const scaleNote = (scaleIn.value || "").trim() || "1 espaço ≈ 2 m";
+            const audioPreset = (wrap.querySelector("#scAudioPreset").value || "").trim();
+            const audioUrl = (wrap.querySelector("#scAudioUrl").value || "").trim();
             const picked = allMaps.find((x) => x.id === sel.value);
             const mapName = picked && picked.imageUrl === imageUrl ? picked.name : name;
 
@@ -683,7 +707,9 @@
                 imageUrl,
                 cols,
                 rows,
-                scaleNote
+                scaleNote,
+                audioPreset,
+                audioUrl
               });
               // Se a cena editada for a cena ativa, atualiza o mapa ao vivo também
               if (MapAPI.getMapState().activeSceneId === saved.id) {
@@ -728,6 +754,8 @@
               cols,
               rows,
               scaleNote,
+              audioPreset,
+              audioUrl,
               fogEnabled: mode === "clone" ? cur.fogEnabled : false,
               fogHidden: mode === "clone" ? cur.fogHidden : [],
               tokens
@@ -761,7 +789,26 @@
     saveCurrentToActiveScene,
     activateScene,
     openSceneModal,
-    openLibraryMapModal
+    openLibraryMapModal,
+    exportBackup: () => ({
+      maps: [...S.library],
+      scenes: Object.values(S.scenes)
+    }),
+    importBackup: async (data) => {
+      if (!data || !isGM()) return;
+      if (Array.isArray(data.maps)) {
+        for (const m of data.maps) {
+          if (!m || !m.id) continue;
+          await saveMapToLibrary(m, m.id);
+        }
+      }
+      if (Array.isArray(data.scenes)) {
+        for (const sc of data.scenes) {
+          if (!sc || !sc.id) continue;
+          await persistScene(sc);
+        }
+      }
+    }
   };
 
   if (cloudOn()) attachListeners();

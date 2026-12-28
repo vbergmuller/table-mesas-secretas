@@ -343,6 +343,11 @@
         ? `<div class="gm-token-mini has-img"><img src="${esc(npc.tokenPath)}" alt="" /></div>`
         : `<div class="gm-token-mini">${esc(npc.name.slice(0, 2).toUpperCase())}</div>`;
 
+      const inDossier =
+        window.GrimorioCampaign && typeof window.GrimorioCampaign.isNpcInDossier === "function"
+          ? window.GrimorioCampaign.isNpcInDossier(npc.id)
+          : false;
+
       card.innerHTML = `
         <div class="bst-card-top">
           <div style="display:flex; align-items:center; gap:9px; min-width:0;">
@@ -362,6 +367,7 @@
         <div class="bst-card-actions">
           <button type="button" class="small-btn accent" data-bst-spawn="${esc(npc.id)}" title="Criar token único no mapa e adicionar à Iniciativa">▦ Mapa + Init</button>
           <button type="button" class="small-btn" data-bst-roll="${esc(npc.id)}" title="Rolar ataque d616 com cálculo de dano">🎲 Atacar</button>
+          <button type="button" class="small-btn ${inDossier ? "accent" : ""}" data-bst-dossier="${esc(npc.id)}" title="Revelar/Ocultar resumo público deste NPC no Dossiê do Grupo">${inDossier ? "✓ Dossiê" : "👁 Dossiê"}</button>
           <button type="button" class="small-btn" data-bst-edit="${esc(npc.id)}" title="Editar ficha">✎</button>
           <button type="button" class="small-btn" data-bst-dup="${esc(npc.id)}" title="Duplicar NPC">⧉</button>
           <button type="button" class="small-btn danger" data-bst-del="${esc(npc.id)}" title="Excluir NPC">×</button>
@@ -375,6 +381,15 @@
     });
     bstList.querySelectorAll("[data-bst-roll]").forEach((btn) => {
       btn.addEventListener("click", () => openAttackModal(B.items[btn.dataset.bstRoll]));
+    });
+    bstList.querySelectorAll("[data-bst-dossier]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const npc = B.items[btn.dataset.bstDossier];
+        if (npc && window.GrimorioCampaign && typeof window.GrimorioCampaign.toggleNpcDossier === "function") {
+          window.GrimorioCampaign.toggleNpcDossier(npc);
+          renderList();
+        }
+      });
     });
     bstList.querySelectorAll("[data-bst-edit]").forEach((btn) => {
       btn.addEventListener("click", () => openEditorModal(B.items[btn.dataset.bstEdit]));
@@ -968,7 +983,18 @@
   window.GrimorioBestiary = {
     getTemplate: (id) => (B.items[id] ? { ...B.items[id] } : null),
     openAttackModal,
-    openEditorModal
+    openEditorModal,
+    refreshList: renderList,
+    exportBackup: () => Object.values(B.items),
+    importBackup: async (arr) => {
+      if (!Array.isArray(arr) || G.state.sessionRole !== "gm") return;
+      for (const raw of arr) {
+        if (!raw || !raw.id) continue;
+        const clean = normalizeNpc(raw.id, raw);
+        await saveNpc(clean);
+      }
+      renderList();
+    }
   };
 
   seedLocalDefaults();

@@ -260,6 +260,7 @@
       rank: clampInt(d.rank, 1, 6, 1),
       x: clampInt(d.x, 0, 59, 0),
       y: clampInt(d.y, 0, 59, 0),
+      elevation: clampInt(d.elevation, 0, 120, 0),
       size,
       hp: Math.max(-hpMax, num(d.hp, hpMax)),
       hpMax,
@@ -884,6 +885,7 @@
     const showNumbers = isGM() || (t.kind === "player" && t.refId === myCharId());
     const hpPct = Math.max(0, Math.min(100, (v.hp / Math.max(1, v.hpMax)) * 100));
     const badges = [];
+    if (t.elevation > 0) badges.push(`<span class="tk-badge is-elev">↑ ${t.elevation}</span>`);
     if (t.hiddenFromPlayers && isGM()) badges.push(`<span class="tk-badge is-hidden">OCULTO</span>`);
     if (v.concentrating) badges.push(`<span class="tk-badge">CONCENTRADO</span>`);
     conds.forEach((c) => badges.push(`<span class="tk-badge is-alert">${esc(c)}</span>`));
@@ -927,6 +929,7 @@
           t.kind === "player" && t.refId === mine ? "is-mine" : "",
           canMoveToken(t) ? "is-movable" : "",
           t.kind !== "template" && v.hp <= 0 ? "is-down" : "",
+          t.kind !== "template" && t.elevation > 0 ? "is-flying" : "",
           isDragging ? "is-dragging" : ""
         ]
           .filter(Boolean)
@@ -1048,12 +1051,23 @@
       const y1 = (ay + 0.5) * CELL;
       const x2 = (bx + 0.5) * CELL;
       const y2 = (by + 0.5) * CELL;
-      const dist = chebyshev(ax, ay, bx, by);
+      const horiz = chebyshev(ax, ay, bx, by);
+      const tokAt = (cx, cy) =>
+        Object.values(M.tokens).find(
+          (t) => t.kind !== "template" && isTokenVisible(t) && cx >= t.x && cx < t.x + t.size && cy >= t.y && cy < t.y + t.size
+        );
+      const tA = tokAt(ax, ay);
+      const tB = tokAt(bx, by);
+      const ezA = tA ? tA.elevation || 0 : 0;
+      const ezB = tB ? tB.elevation || 0 : 0;
+      const dz = Math.abs(ezB - ezA);
+      const dist = Math.max(horiz, dz);
+      const lbl = dz > 0 ? `${dist} esp. (↕${dz} alt)` : `${dist} ${dist === 1 ? "espaço" : "espaços"}`;
       toolLayer.appendChild(svgEl("rect", { x: bx * CELL, y: by * CELL, width: CELL, height: CELL, rx: 4, class: "ov-cell-target" }));
       toolLayer.appendChild(svgEl("line", { x1, y1, x2, y2, class: "ov-ruler" }));
       toolLayer.appendChild(svgEl("circle", { cx: x1, cy: y1, r: 5.5, class: "ov-dot" }));
       toolLayer.appendChild(svgEl("circle", { cx: x2, cy: y2, r: 5.5, class: "ov-dot" }));
-      drawLabel((x1 + x2) / 2, (y1 + y2) / 2 - 16, `${dist} ${dist === 1 ? "espaço" : "espaços"}`);
+      drawLabel((x1 + x2) / 2, (y1 + y2) / 2 - 16, lbl);
     }
 
     if (M.tplDraft) {
@@ -1287,9 +1301,11 @@
       const tpl = !isHero && B ? B.getTemplate(t.refId) : null;
       quickBar.innerHTML = `
         <span class="qb-title">${esc(t.label)}</span>
-        <span class="qb-meta">${gm || isMine ? `HP ${v.hp}/${v.hpMax}` : esc(publicHealthLabel(v))}</span>
+        <span class="qb-meta">${gm || isMine ? `HP ${v.hp}/${v.hpMax}` : esc(publicHealthLabel(v))}${t.elevation > 0 ? ` • ↑${t.elevation}` : ""}</span>
         ${gm ? `<button type="button" class="qb-btn" data-qb="hp-5" title="-5 Saúde">−5</button>` : ""}
         ${gm ? `<button type="button" class="qb-btn" data-qb="hp+5" title="+5 Saúde">+5</button>` : ""}
+        ${gm || isMine ? `<button type="button" class="qb-btn" data-qb="elev+2" title="Subir voo / elevação (+2 casas)">↑+2</button>` : ""}
+        ${(gm || isMine) && t.elevation > 0 ? `<button type="button" class="qb-btn" data-qb="elev-2" title="Descer voo / elevação (−2 casas)">↓−2</button>` : ""}
         ${gm && tpl ? `<button type="button" class="qb-btn is-accent" data-qb="atk" title="Rolar Ataque d616">🎲 Atacar</button>` : ""}
         ${gm || isMine ? (isHero ? `<button type="button" class="qb-btn" data-qb="sheet" title="Abrir ficha">Ficha</button>` : "") : ""}
         ${gm ? `<button type="button" class="qb-btn" data-qb="hide" title="Ocultar / Revelar">${t.hiddenFromPlayers ? "👁" : "⊘"}</button>` : ""}
@@ -1308,6 +1324,17 @@
         if (act === "dup") return duplicateToken(cur.id);
         if (act === "hp-5") return applyVitalDelta(cur.id, "health", -5);
         if (act === "hp+5") return applyVitalDelta(cur.id, "health", 5);
+        if (act === "elev+2" || act === "elev-2") {
+          const delta = act === "elev+2" ? 2 : -2;
+          const nextEl = clampInt((cur.elevation || 0) + delta, 0, 120, 0);
+          if (nextEl === (cur.elevation || 0)) return;
+          const before = { ...cur };
+          writeToken(cur.id, { elevation: nextEl });
+          pushHistory({ type: "token", id: cur.id, label: `Elevação ${cur.label}`, before, after: { ...M.tokens[cur.id] } });
+          sfx("click");
+          renderSide();
+          return;
+        }
         if (act === "sheet" && cur.kind === "player") return G.openCharacterSheet(cur.refId);
         if (act === "atk" && window.GrimorioBestiary) {
           const tpl = window.GrimorioBestiary.getTemplate(cur.refId);
@@ -1474,7 +1501,9 @@
         dist: Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) || 1,
         zoom: M.zoom,
         midX: mid.lx,
-        midY: mid.ly
+        midY: mid.ly,
+        panX: M.panX,
+        panY: M.panY
       };
       return;
     }
@@ -1583,7 +1612,13 @@
     if (M.pinch && M.pointers.size >= 2) {
       const pts = [...M.pointers.values()];
       const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) || 1;
-      zoomAt(M.pinch.zoom * (dist / M.pinch.dist), M.pinch.midX, M.pinch.midY);
+      const curMid = clientToLocal((pts[0].x + pts[1].x) / 2, (pts[0].y + pts[1].y) / 2);
+      const nextZoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, M.pinch.zoom * (dist / M.pinch.dist)));
+      const ratio = nextZoom / M.pinch.zoom;
+      M.panX = curMid.lx - (M.pinch.midX - M.pinch.panX) * ratio;
+      M.panY = curMid.ly - (M.pinch.midY - M.pinch.panY) * ratio;
+      M.zoom = nextZoom;
+      applyTransform();
       return;
     }
 
@@ -2541,7 +2576,15 @@
         </div>
         ${
           isMine
-            ? `<div class="map-side-section"><button type="button" class="small-btn accent" id="mapOpenMySheetBtn">Abrir Minha Ficha</button>
+            ? `<div class="map-side-section">
+                <div class="gm-section-label">Elevação / Voo (${t.elevation || 0} casas)</div>
+                <div class="map-btn-grid">
+                  <button type="button" class="small-btn" data-pl-elev="2">↑ +2</button>
+                  <button type="button" class="small-btn" data-pl-elev="-2">↓ −2</button>
+                  <button type="button" class="small-btn" data-pl-elev="0">Solo (0)</button>
+                </div>
+              </div>
+              <div class="map-side-section"><button type="button" class="small-btn accent" id="mapOpenMySheetBtn">Abrir Minha Ficha</button>
                <div class="map-muted">Arraste seu token para movê-lo. A posição é salva ao soltar (Ctrl+Z desfaz).</div></div>`
             : ""
         }
@@ -2553,6 +2596,14 @@
     });
     const sheetBtn = $("mapOpenMySheetBtn");
     if (sheetBtn) sheetBtn.addEventListener("click", () => G.openCharacterSheet(t.refId));
+    sidePanel.querySelectorAll("[data-pl-elev]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const delta = Number(btn.dataset.plElev);
+        const nextEl = delta === 0 ? 0 : clampInt((t.elevation || 0) + delta, 0, 120, 0);
+        writeToken(t.id, { elevation: nextEl });
+        renderSide();
+      });
+    });
   }
 
   function renderGmTokenPanel(t) {
@@ -2616,6 +2667,9 @@
                     <input type="number" id="mapTkDrF" class="init-input" min="0" value="${t.drFocus}" />
                   </label>`
             }
+            <label class="map-field">Elevação / Voo (casas)
+              <input type="number" id="mapTkElev" class="init-input" min="0" max="120" value="${t.elevation || 0}" />
+            </label>
             <label class="map-field span-2">Link da imagem do token (https://... ou ./tokens/…)
               <input type="text" id="mapTkImg" class="init-input" maxlength="500" placeholder="${isHero ? "vazio = link salvo na ficha / retrato" : "https://... ou ./tokens/capanga.png"}" value="${esc(isHero ? (G.charStates[t.refId].tokenUrl || t.imageUrl) : t.imageUrl)}" />
             </label>
@@ -2666,6 +2720,7 @@
       const focusMax = Math.max(1, parseInt($("mapTkFpMax").value, 10) || 1);
       const hp = Math.max(-hpMax, parseInt($("mapTkHp").value, 10) || 0);
       const focus = Math.max(-focusMax, parseInt($("mapTkFp").value, 10) || 0);
+      const elevation = clampInt($("mapTkElev") ? $("mapTkElev").value : t.elevation, 0, 120, 0);
 
       if (isHero) {
         const c = G.charStates[t.refId];
@@ -2688,7 +2743,7 @@
         if (vitalsChanged || urlChanged) {
           G.syncCharUI(t.refId, true);
         }
-        if (imageUrl !== t.imageUrl) writeToken(t.id, { imageUrl });
+        if (imageUrl !== t.imageUrl || elevation !== (t.elevation || 0)) writeToken(t.id, { imageUrl, elevation });
         else renderAll();
       } else {
         const before = { ...t };
@@ -2699,6 +2754,7 @@
           hpMax,
           focus,
           focusMax,
+          elevation,
           drHealth: Math.max(0, parseInt($("mapTkDrH").value, 10) || 0),
           drFocus: Math.max(0, parseInt($("mapTkDrF").value, 10) || 0),
           imageUrl
@@ -2832,6 +2888,7 @@
       rank: t.rank,
       x: t.x,
       y: t.y,
+      elevation: t.elevation || 0,
       size: t.size,
       hp: t.hp,
       hpMax: t.hpMax,
@@ -2863,6 +2920,7 @@
         rank: c.rank,
         x: Math.min(Math.max(0, cols - 1), 1),
         y: Math.min(Math.max(0, rows - 1), 2 + idx * 2),
+        elevation: 0,
         size: 1,
         hp: c.saude,
         hpMax: c.saudeMax,

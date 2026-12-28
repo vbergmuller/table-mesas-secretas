@@ -1128,7 +1128,9 @@
         dist: Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) || 1,
         zoom: B.zoom,
         midX: mid.lx,
-        midY: mid.ly
+        midY: mid.ly,
+        panX: B.panX,
+        panY: B.panY
       };
       return;
     }
@@ -1227,7 +1229,13 @@
     if (B.pinch && B.pointers.size >= 2) {
       const pts = [...B.pointers.values()];
       const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) || 1;
-      zoomAt(B.pinch.zoom * (dist / B.pinch.dist), B.pinch.midX, B.pinch.midY);
+      const curMid = clientToLocal((pts[0].x + pts[1].x) / 2, (pts[0].y + pts[1].y) / 2);
+      const nextZoom = clamp(B.pinch.zoom * (dist / B.pinch.dist), MIN_ZOOM, MAX_ZOOM);
+      const ratio = nextZoom / B.pinch.zoom;
+      B.panX = curMid.lx - (B.pinch.midX - B.pinch.panX) * ratio;
+      B.panY = curMid.ly - (B.pinch.midY - B.pinch.panY) * ratio;
+      B.zoom = nextZoom;
+      applyTransform();
       return;
     }
 
@@ -1732,6 +1740,38 @@
   window.GrimorioBoard = {
     AVAILABLE_BOARD_IMAGES,
     getActiveBoardName,
+    exportBackup: () => ({
+      boards: Object.values(B.boards),
+      items: Object.values(B.items),
+      links: Object.values(B.links),
+      state: { ...B.state }
+    }),
+    importBackup: async (data) => {
+      if (!data || !isGM()) return;
+      if (Array.isArray(data.boards)) {
+        for (const bd of data.boards) {
+          if (!bd || !bd.id) continue;
+          B.boards[bd.id] = { ...bd };
+          if (cloudOn()) await G.cloud.fs.setDoc(G.getCloudDoc("boards", bd.id), bd, { merge: true }).catch(() => {});
+        }
+      }
+      if (Array.isArray(data.items)) {
+        for (const it of data.items) {
+          if (!it || !it.id) continue;
+          B.items[it.id] = { ...it };
+          if (cloudOn()) await G.cloud.fs.setDoc(G.getCloudDoc("board_items", it.id), it, { merge: true }).catch(() => {});
+        }
+      }
+      if (Array.isArray(data.links)) {
+        for (const lk of data.links) {
+          if (!lk || !lk.id) continue;
+          B.links[lk.id] = { ...lk };
+          if (cloudOn()) await G.cloud.fs.setDoc(G.getCloudDoc("board_links", lk.id), lk, { merge: true }).catch(() => {});
+        }
+      }
+      renderTabs();
+      renderBoard();
+    },
     getWriteStats: () => ({ ...B.stats })
   };
 

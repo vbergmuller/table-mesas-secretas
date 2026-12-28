@@ -14,10 +14,10 @@
   />
   <!-- OptimusPrinceps via CDN (fallback automático caso não haja .ttf local) -->
   <link href="https://fonts.cdnfonts.com/css/optimus-princeps" rel="stylesheet" />
-  <link rel="stylesheet" href="./style.css?v=cmp3" />
-  <link rel="stylesheet" href="./css/tactical.css?v=cmp3" />
-  <link rel="stylesheet" href="./css/board.css?v=cmp3" />
-  <link rel="stylesheet" href="./css/redesign.css?v=cmp3" />
+  <link rel="stylesheet" href="./style.css?v=cmp5" />
+  <link rel="stylesheet" href="./css/tactical.css?v=cmp5" />
+  <link rel="stylesheet" href="./css/board.css?v=cmp5" />
+  <link rel="stylesheet" href="./css/redesign.css?v=cmp5" />
 </head>
 <body>
   <div class="stage-viewport" id="stageViewport">
@@ -144,6 +144,10 @@
               <span aria-hidden="true">📖</span>
               <span>Compêndio</span>
             </button>
+            <button type="button" class="menu-gm-btn map-nav-btn" id="openCampaignFromMenuBtn">
+              <span aria-hidden="true">🏛</span>
+              <span>Campanha</span>
+            </button>
             <button type="button" class="menu-gm-btn view-hidden" id="openGmFromMenuBtn">
               <span aria-hidden="true">⚔</span>
               <span>Escudo do Mestre</span>
@@ -214,8 +218,15 @@
                 <button type="button" class="trait-btn init-roll-chip" id="sheetRollInitBtn" title="Rolar Iniciativa d616 + Vigilância e entrar na fila de combate">
                   <span>⚡ INICIATIVA</span>
                 </button>
+                <span class="trait-star" aria-hidden="true">✦</span>
+                <button type="button" class="trait-btn karma-chip" id="sheetKarmaBtn" title="Gerenciar Karma (Edge, Recuperação e Atividades de Sede)">
+                  <span>✦ KARMA: <strong id="sheetKarmaVal">4</strong></span>
+                </button>
                 <button type="button" class="trait-btn gm-token-chip view-hidden" id="sheetGmTokenBtn" title="Configurar link da imagem do token deste personagem no Grid (Exclusivo do Mestre)">
                   <span>◼ TOKEN</span>
+                </button>
+                <button type="button" class="trait-btn view-hidden" id="sheetEditHeroBtn" title="Editar identidade, atributos e poderes deste herói customizado">
+                  <span>✎ EDITAR HERÓI</span>
                 </button>
                 <div class="sheet-cond-bar" id="sheetCondBar"></div>
 
@@ -339,6 +350,8 @@
             <button type="button" class="menu-gm-btn map-nav-btn" id="gmOpenMapBtn">▦ Mesa Tática</button>
             <button type="button" class="menu-gm-btn map-nav-btn" id="gmOpenBoardBtn">▤ Mural</button>
             <button type="button" class="menu-gm-btn map-nav-btn" id="gmOpenCompendiumBtn">📖 Compêndio</button>
+            <button type="button" class="menu-gm-btn map-nav-btn" id="gmOpenCampaignBtn">🏛 Campanha</button>
+            <button type="button" class="menu-gm-btn map-nav-btn" id="gmTeamManeuverBtn">🤝 Equipe</button>
             <button type="button" class="menu-logout-btn" id="gmBackToMenuBtn">Ver Fichas</button>
             <button type="button" class="menu-logout-btn" id="gmLogoutBtn">Sair</button>
           </div>
@@ -397,6 +410,7 @@
 
             <!-- ABA 1: INICIATIVA -->
             <div class="gm-panel-body" id="gmTabInit">
+              <div class="sinister-widget" id="gmSinisterWidget"></div>
               <div class="init-form-pro">
                 <input type="text" id="gmInitNameInput" class="init-input init-span-2" placeholder="Nome / NPC / Vilão" />
                 <input type="number" id="gmInitModInput" class="init-input" placeholder="Mod" value="2" title="Modificador de Iniciativa (Vigilância)" />
@@ -466,6 +480,8 @@
                 Salvar Links dos Tokens
               </button>
 
+              <div class="gm-users-box" id="gmUsersBox"></div>
+
               <div class="gm-section-label" style="margin-top: 4px;">Chaves de Acesso da Mesa</div>
               <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
                 <div class="login-field-group">
@@ -487,6 +503,9 @@
               </div>
               <button type="button" class="small-btn" id="gmSaveAccessBtn" style="width: 100%; padding: 8px;">
                 Salvar Notas &amp; Chaves
+              </button>
+              <button type="button" class="small-btn accent" id="gmBackupQuickBtn" style="width: 100%; padding: 8px; margin-top: 4px;">
+                ⬇ Baixar Backup Completo da Campanha (.json)
               </button>
               <div class="login-uid-line" id="gmFullUserId" style="margin-top: 4px;">ID da Sessão: —</div>
             </div>
@@ -529,6 +548,7 @@
             <button type="button" class="menu-logout-btn" id="mapOpenSheetBtn">Minha Ficha</button>
             <button type="button" class="menu-gm-btn map-nav-btn" id="mapOpenBoardBtn">▤ Mural</button>
             <button type="button" class="menu-gm-btn map-nav-btn" id="mapOpenCompendiumBtn">📖 Compêndio</button>
+            <button type="button" class="menu-gm-btn map-nav-btn" id="mapOpenCampaignBtn">🏛 Campanha</button>
             <button type="button" class="menu-gm-btn view-hidden" id="mapOpenGmBtn">⚔ Escudo</button>
           </div>
         </header>
@@ -737,6 +757,37 @@
         <div class="cmp-stats-line" id="cmpStatsLine">Carregando compêndio...</div>
         <div class="cmp-grid" id="cmpGrid"></div>
       </section>
+
+      <!-- ====================================================================
+           CENTRAL DE CAMPANHA (SEDE HQ, DOSSIÊ DE NPCs, TRILHA SONORA & BACKUP)
+           ==================================================================== -->
+      <section class="compendium-stage campaign-stage view-hidden" id="campaignStage" aria-label="Central de Campanha Guerras Secretas">
+        <header class="cmp-header">
+          <div>
+            <div class="menu-eyebrow">GUERRAS SECRETAS • SEDE, DOSSIÊ, CLIMA &amp; BACKUP</div>
+            <h1 class="cmp-title">CENTRAL DE CAMPANHA</h1>
+          </div>
+          <div class="cmp-header-right">
+            <button type="button" class="menu-logout-btn" id="campBackMenuBtn">← Menu</button>
+            <button type="button" class="menu-gm-btn map-nav-btn" id="campOpenMapBtn">▦ Mesa Tática</button>
+            <button type="button" class="menu-gm-btn map-nav-btn" id="campOpenCompendiumBtn">📖 Compêndio</button>
+            <button type="button" class="menu-gm-btn view-hidden" id="campOpenGmBtn">⚔ Escudo</button>
+          </div>
+        </header>
+
+        <div class="glow-bar" aria-hidden="true"></div>
+
+        <div class="cmp-toolbar">
+          <div class="cmp-tabs" id="campTabs" role="tablist">
+            <button type="button" class="cmp-tab-btn active" data-camp-tab="hq">🏛 Sede / Nave (HQ)</button>
+            <button type="button" class="cmp-tab-btn" data-camp-tab="dossier">📂 Dossiê de NPCs</button>
+            <button type="button" class="cmp-tab-btn" data-camp-tab="audio">🎵 Trilha Sonora</button>
+            <button type="button" class="cmp-tab-btn view-hidden" data-camp-tab="backup">💾 Backup</button>
+          </div>
+        </div>
+
+        <div class="camp-body" id="campBody"></div>
+      </section>
     </div>
   </div>
 
@@ -747,7 +798,9 @@
       <span class="hud-sep" aria-hidden="true">|</span>
       <span class="hud-turn-lbl">TURNO: <strong id="hudTurnName">—</strong></span>
     </button>
+    <span class="hud-tm-pill view-hidden" id="hudTeamManeuverPill"></span>
     <button type="button" class="hud-mini-btn is-accent view-hidden" id="hudRollInitBtn" title="Rolar minha Iniciativa (d616 + Vigilância)">⚡ Init</button>
+    <button type="button" class="hud-mini-btn" id="hudTeamManeuverBtn" title="Manobras de Equipe (Team Maneuvers)">🤝 Equipe</button>
     <button type="button" class="hud-mini-btn" id="hudOpenDiceBtn" title="Abrir Rolador Rápido d616">🎲 d616</button>
     <button type="button" class="hud-mini-btn" id="hudOpenLogBtn" title="Ver Histórico de Rolagens ao vivo">📜 Log</button>
   </div>
@@ -793,6 +846,12 @@
 
   <!-- CONTROLE DE SOM + INDICADOR DE SESSÃO NO TOPO -->
   <div class="top-utility-dock">
+    <div class="bgm-pill view-hidden" id="bgmBar" title="Trilha Sonora Sincronizada da Mesa">
+      <button type="button" class="bgm-icon-btn" id="bgmMuteBtn" aria-label="Silenciar trilha">🎵</button>
+      <span class="bgm-label" id="bgmBarLabel">Trilha</span>
+      <input type="range" class="bgm-slider" id="bgmVolSlider" min="0" max="100" value="35" aria-label="Volume local da trilha" />
+      <button type="button" class="bgm-stop-btn view-hidden" id="bgmStopGmBtn" title="Parar trilha para todos">⏹</button>
+    </div>
     <button type="button" class="sfx-pill" id="sfxToggleBtn" aria-pressed="true" title="Sons ativados (clique para silenciar)">
       <span class="sfx-ico" aria-hidden="true">🔊</span>
       <span class="sfx-lbl">Som</span>
@@ -828,6 +887,12 @@
     <button type="button" class="gm-fab map-fab view-hidden" id="openCompendiumFab" aria-label="Abrir Compêndio">
       <span aria-hidden="true">📖</span>
       <span>Compêndio</span>
+    </button>
+
+    <!-- ATALHO PARA A CENTRAL DE CAMPANHA -->
+    <button type="button" class="gm-fab map-fab view-hidden" id="openCampaignFab" aria-label="Abrir Central de Campanha">
+      <span aria-hidden="true">🏛</span>
+      <span>Campanha</span>
     </button>
 
     <!-- ATALHO RÁPIDO PARA O ESCUDO DO MESTRE (Visível para o Mestre dentro da ficha) -->
@@ -882,13 +947,14 @@
     <button type="button" class="toast-undo-btn view-hidden" id="toastUndoBtn">Desfazer</button>
   </div>
 
-  <script src="./js/sfx.js?v=cmp3"></script>
-  <script src="./js/core.js?v=cmp3"></script>
-  <script src="./js/dice_init.js?v=cmp3"></script>
-  <script src="./js/compendium.js?v=cmp3"></script>
-  <script src="./js/battlemap.js?v=cmp3"></script>
-  <script src="./js/scenes.js?v=cmp3"></script>
-  <script src="./js/bestiary.js?v=cmp3"></script>
-  <script src="./js/board.js?v=cmp3"></script>
+  <script src="./js/sfx.js?v=cmp5"></script>
+  <script src="./js/core.js?v=cmp5"></script>
+  <script src="./js/dice_init.js?v=cmp5"></script>
+  <script src="./js/compendium.js?v=cmp5"></script>
+  <script src="./js/battlemap.js?v=cmp5"></script>
+  <script src="./js/scenes.js?v=cmp5"></script>
+  <script src="./js/bestiary.js?v=cmp5"></script>
+  <script src="./js/board.js?v=cmp5"></script>
+  <script src="./js/campaign_tools.js?v=cmp5"></script>
 </body>
 </html>
