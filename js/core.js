@@ -1,0 +1,4469 @@
+    (function () {
+      "use strict";
+
+      /* ==========================================================================
+         0. CONFIGURAÇÃO DO FIREBASE (TEMPO REAL GRATUITO) & IMAGENS AUTOMÁTICAS
+         ========================================================================== */
+      const FIREBASE_CONFIG = {
+        apiKey: "AIzaSyB62rGeBPih-8QEcjYDWNIjMo0-YnpPR9A",
+        authDomain: "grimorio-rpg-1e3ec.firebaseapp.com",
+        projectId: "grimorio-rpg-1e3ec",
+        storageBucket: "grimorio-rpg-1e3ec.firebasestorage.app",
+        messagingSenderId: "945121188884",
+        appId: "1:945121188884:web:98e4b32841a319af6f9b01"
+      };
+
+      // Nome da sala compartilhada (todos conectados neste arquivo entram na mesma mesa)
+      const MESA_ID = "mesa-principal";
+
+      // Arquivos carregados automaticamente da mesma pasta do index.html (bloqueado para edição pelos jogadores)
+      const AUTO_ASSETS = {
+        sheetBackground: [
+          "./Fundo.png",
+          "./Fundo.jpg",
+          "./Fundo.jpeg",
+          "./Fundo.webp",
+          "./fundo.png",
+          "./fundo.jpg",
+          "./fundo.jpeg",
+          "./fundo.webp"
+        ],
+        portraits: {
+          loki: [
+            "./Imagem do personagem (L).png",
+            "./Imagem do personagem (L).webp",
+            "./Imagem do personagem (L).jpg",
+            "./Imagem do personagem (L).jpeg"
+          ],
+          ciclope: [
+            "./Imagem do personagem (C).png",
+            "./Imagem do personagem (C).webp",
+            "./Imagem do personagem (C).jpg",
+            "./Imagem do personagem (C).jpeg"
+          ],
+          wanda: [
+            "./Imagem do personagem (W).png",
+            "./Imagem do personagem (W).webp",
+            "./Imagem do personagem (W).jpg",
+            "./Imagem do personagem (W).jpeg"
+          ]
+        }
+      };
+
+      const resolvedAssets = {
+        sheetBg: null,
+        portraits: {
+          loki: null,
+          ciclope: null,
+          wanda: null
+        }
+      };
+
+      /* ==========================================================================
+         1. ÍCONES, RETRATOS SVG & DADOS COMPLETOS DOS PERSONAGENS (COM DANO d616)
+         ========================================================================== */
+      const ICONS = {
+        magic: `<svg viewBox="0 0 64 64" fill="currentColor" xmlns="http://www.w3.org/2000/svg"><path d="M12.5 55.5 L8.5 51.5 L42.2 17.8 L46.2 21.8 Z M40 20 L44 16 L48 20 L44 24 Z" /><path d="M31 7 L33.2 13.8 L40 16 L33.2 18.2 L31 25 L28.8 18.2 L22 16 L28.8 13.8 Z" /><path d="M51 12 L52.5 16.5 L57 18 L52.5 19.5 L51 24 L49.5 19.5 L45 18 L49.5 16.5 Z" /><path d="M48 30 L49.5 34.5 L54 36 L49.5 37.5 L48 42 L46.5 37.5 L42 36 L46.5 34.5 Z" /></svg>`,
+        healer: `<svg viewBox="0 0 64 64" fill="currentColor" xmlns="http://www.w3.org/2000/svg"><path d="M27 8 H37 V17 H46 V27 H37 V36 H27 V27 H18 V17 H27 Z" /><path d="M10 12 C10 9 15 9 15 12 V30 C15 30 19 25 22 28 L31 39 V54 C24 54 18 50 15 44 L10 34 Z" /><path d="M54 12 C54 9 49 9 49 12 V30 C49 30 45 25 42 28 L33 39 V54 C40 54 46 50 49 44 L54 34 Z" /></svg>`,
+        illusion: `<svg viewBox="0 0 64 64" fill="currentColor" xmlns="http://www.w3.org/2000/svg"><path fill-rule="evenodd" d="M32 4 L8 28 L12.5 32.5 L32 13 L45 26 C41.8 23.2 37.2 21.5 32 21.5 C22.5 21.5 15.5 27.6 15.5 33.8 C15.5 39.2 19.5 43.2 25 44.5 L32 51.5 L51.5 32 L56 36.5 L32 60 L19 47 C13.2 44.6 10 39.8 10 33.8 C10 24.4 19.6 16 32 16 C39 16 44.8 18.5 48.8 22.8 L32 6 Z M32 26.5 C26.6 26.5 22.5 29.8 21.5 33 C22.5 36.2 26.6 39.5 32 39.5 C37.4 39.5 41.5 36.2 42.5 33 C41.5 29.8 37.4 26.5 32 26.5 Z" /><circle cx="32" cy="33" r="3.4" /></svg>`,
+        elemental: `<svg viewBox="0 0 64 64" fill="currentColor" xmlns="http://www.w3.org/2000/svg"><path d="M31.5 6 C35 15 39 20 35 28 C33 31.5 30 34 30.5 38 C32.5 31.5 38 27 40 20 C48 27 52 36 50 45 C48.4 52 43 56.5 37.5 58 C42 53.5 43.5 46.5 40 40.5 C37.5 43.5 35.5 46.5 35.5 50.5 C30 47.5 27 42 27.5 35.5 C24 39 23.5 44 25.5 49 C22 46.5 20.5 44 19.5 41 C18.5 48 21.5 54 27 58 C18.5 55.5 13 48 13.5 38.5 C13.8 33.5 15.5 29.5 18 26.5 C17.5 30 18.2 32.5 19.2 33.8 C21 24 29 19 31.5 6 Z" /></svg>`,
+        tactics: `<svg viewBox="0 0 64 64" fill="currentColor" xmlns="http://www.w3.org/2000/svg"><path d="M34 10 A24 24 0 1 1 10 34 A24 24 0 0 1 13.5 21.5 L18.5 26.5 A17 17 0 1 0 26.5 18.5 L21.5 13.5 A24 24 0 0 1 34 10 Z" /><path d="M34 20 A14 14 0 1 1 20 34 A14 14 0 0 1 21.4 28 L26.5 33.1 A7.5 7.5 0 1 0 33.1 26.5 L28 21.4 A14 14 0 0 1 34 20 Z" /><path d="M7 13 L13 7 L24 18 L24 22 L35.5 33.5 A2.5 2.5 0 1 1 32 37 L20.5 25.5 L16.5 25.5 Z" /></svg>`,
+        martial: `<svg viewBox="0 0 64 64" fill="currentColor" xmlns="http://www.w3.org/2000/svg"><path d="M12 24 C12 18 17 16 20 18 C21 14 27 13 30 16 C32 11 40 11 42 16 C45 14 52 16 52 22 L52 38 C52 46 46 50 38 50 L24 50 C16 50 12 45 12 38 Z M21 24 V38 H24 V24 Z M31 22 V38 H34 V22 Z M41 22 V38 H44 V22 Z" /><path d="M32 45 H48 C53 45 56 41 56 36 L55 29 C57 33 58 39 57 45 C56 51 50 54 43 54 H33 C29 54 28 45 32 45 Z" /></svg>`,
+        telekinesis: `<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" xmlns="http://www.w3.org/2000/svg"><circle cx="32" cy="32" r="7.5" fill="currentColor" stroke="none" /><circle cx="32" cy="32" r="15.5" stroke-dasharray="18 8" /><circle cx="32" cy="32" r="24" stroke-dasharray="22 10" stroke-opacity="0.85" /><path d="M10 32 H16 M48 32 H54 M32 10 V16 M32 48 V54" stroke-width="3.6" /></svg>`,
+        telepathy: `<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg"><path d="M10 34 C16 22 24 18 32 18 C40 18 48 22 54 34 C48 46 40 50 32 50 C24 50 16 46 10 34 Z" /><circle cx="32" cy="34" r="6.5" fill="currentColor" stroke="none" /><path d="M19 13 C23 9 27 7 32 7 C37 7 41 9 45 13" /><path d="M24 17 C27 14.5 29.5 13.5 32 13.5 C34.5 13.5 37 14.5 40 17" /></svg>`,
+        basic: `<svg viewBox="0 0 64 64" fill="currentColor" xmlns="http://www.w3.org/2000/svg"><circle cx="32" cy="32" r="19" fill="none" stroke="currentColor" stroke-width="4.5" /><path d="M32 6 V18 M32 46 V58 M6 32 H18 M46 32 H58" stroke="currentColor" stroke-width="4.5" stroke-linecap="round" /><circle cx="32" cy="32" r="5.5" /></svg>`,
+        star: `<svg viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg"><path d="M12 2 L14.5 9.5 L22 12 L14.5 14.5 L12 22 L9.5 14.5 L2 12 L9.5 9.5 Z" /></svg>`,
+        dice: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" xmlns="http://www.w3.org/2000/svg"><rect x="3" y="3" width="18" height="18" rx="3" /><circle cx="8.5" cy="8.5" r="1.2" fill="currentColor" /><circle cx="15.5" cy="8.5" r="1.2" fill="currentColor" /><circle cx="12" cy="12" r="1.2" fill="currentColor" /><circle cx="8.5" cy="15.5" r="1.2" fill="currentColor" /><circle cx="15.5" cy="15.5" r="1.2" fill="currentColor" /></svg>`,
+        focusRing: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" xmlns="http://www.w3.org/2000/svg"><circle cx="12" cy="12" r="8.5" /><circle cx="12" cy="12" r="3.5" /><path d="M12 1.5V4M12 20V22.5M1.5 12H4M20 12H22.5" /></svg>`,
+        lock: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>`
+      };
+
+      const PORTRAIT_SVGS = {
+        loki: `<svg class="portrait-svg" viewBox="0 0 420 720" xmlns="http://www.w3.org/2000/svg" aria-label="Ilustração estilizada de Loki Laufeyson">
+          <defs>
+            <linearGradient id="goldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#fff099" />
+              <stop offset="45%" stop-color="#e5a926" />
+              <stop offset="100%" stop-color="#8b5a0b" />
+            </linearGradient>
+            <linearGradient id="coatGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#3f8f34" />
+              <stop offset="55%" stop-color="#1f541d" />
+              <stop offset="100%" stop-color="#0b240d" />
+            </linearGradient>
+            <linearGradient id="skinGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stop-color="#e5b88a" />
+              <stop offset="100%" stop-color="#b98356" />
+            </linearGradient>
+            <linearGradient id="furGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stop-color="#e7e4c8" />
+              <stop offset="100%" stop-color="#9b9877" />
+            </linearGradient>
+          </defs>
+          <path d="M90 720 L108 420 C112 350 135 315 162 298 L258 298 C285 315 308 350 312 420 L330 720 Z" fill="url(#coatGrad)" stroke="#071208" stroke-width="4" />
+          <path d="M168 310 L210 358 L252 310 L246 535 L210 562 L174 535 Z" fill="#2c6c25" stroke="#0b1f0b" stroke-width="3" />
+          <path d="M174 316 L210 356 L246 316" fill="none" stroke="url(#goldGrad)" stroke-width="7" stroke-linejoin="round" />
+          <path d="M108 320 L158 292 L176 312 L124 352 Z" fill="url(#goldGrad)" stroke="#071208" stroke-width="3" />
+          <path d="M312 320 L262 292 L244 312 L296 352 Z" fill="url(#goldGrad)" stroke="#071208" stroke-width="3" />
+          <path d="M142 295 Q162 252 192 266 L210 302 L228 266 Q258 252 278 295 L258 334 Q236 312 210 342 Q184 312 162 334 Z" fill="url(#furGrad)" stroke="#071208" stroke-width="3" stroke-linejoin="round" />
+          <path d="M188 238 L232 238 L228 298 L210 318 L192 298 Z" fill="url(#skinGrad)" stroke="#071208" stroke-width="2.5" />
+          <path d="M150 148 Q126 196 136 254 Q154 242 168 230 L178 164 Z" fill="#0d1612" stroke="#040806" stroke-width="3" />
+          <path d="M270 156 Q284 198 272 246 Q256 236 248 222 L242 164 Z" fill="#0d1612" stroke="#040806" stroke-width="3" />
+          <path d="M168 156 Q168 124 210 124 Q252 124 252 156 L246 218 Q236 254 210 264 Q184 254 174 218 Z" fill="url(#skinGrad)" stroke="#071208" stroke-width="3" />
+          <path d="M156 164 Q158 106 210 102 Q262 106 264 164 Q244 134 210 138 Q176 134 156 164 Z" fill="#0d1612" />
+          <path d="M166 168 L174 128 L210 148 L246 128 L254 168 L244 188 L238 154 L210 172 L182 154 L176 188 Z" fill="url(#goldGrad)" stroke="#071208" stroke-width="2.5" stroke-linejoin="round" />
+          <path d="M174 146 C158 106 156 54 172 22 C170 62 178 104 192 134 Z" fill="url(#goldGrad)" stroke="#071208" stroke-width="2.8" stroke-linejoin="round" />
+          <path d="M246 146 C262 106 264 54 248 22 C250 62 242 104 228 134 Z" fill="url(#goldGrad)" stroke="#071208" stroke-width="2.8" stroke-linejoin="round" />
+          <path d="M180 184 L201 190 M240 184 L219 190" stroke="#0b120e" stroke-width="3.5" stroke-linecap="round" />
+          <ellipse cx="192" cy="196" rx="7" ry="3.5" fill="#e8fff0" stroke="#071208" stroke-width="1.5" />
+          <ellipse cx="228" cy="196" rx="7" ry="3.5" fill="#e8fff0" stroke="#071208" stroke-width="1.5" />
+          <circle cx="193" cy="196" r="2.2" fill="#133d20" />
+          <circle cx="227" cy="196" r="2.2" fill="#133d20" />
+          <path d="M190 228 Q210 242 230 226" fill="none" stroke="#5b341c" stroke-width="2.8" stroke-linecap="round" />
+          <path d="M134 550 L296 600 L288 622 L126 572 Z" fill="#3a2312" stroke="#090705" stroke-width="3" />
+          <rect x="234" y="576" width="26" height="22" rx="3" fill="none" stroke="url(#goldGrad)" stroke-width="4" transform="rotate(17 247 587)" />
+        </svg>`,
+        ciclope: `<svg class="portrait-svg" viewBox="0 0 420 720" xmlns="http://www.w3.org/2000/svg" aria-label="Ilustração estilizada de Ciclope (Scott Summers)">
+          <defs>
+            <linearGradient id="cycGold" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#fff4ad" />
+              <stop offset="48%" stop-color="#e5b83b" />
+              <stop offset="100%" stop-color="#8a6011" />
+            </linearGradient>
+            <linearGradient id="cycSuit" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#22303c" />
+              <stop offset="55%" stop-color="#0d141b" />
+              <stop offset="100%" stop-color="#05080b" />
+            </linearGradient>
+            <linearGradient id="cycSkin" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stop-color="#e4b79b" />
+              <stop offset="100%" stop-color="#b58367" />
+            </linearGradient>
+            <linearGradient id="cycRuby" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="#ff2e4c" />
+              <stop offset="50%" stop-color="#ffb0ba" />
+              <stop offset="100%" stop-color="#e61c38" />
+            </linearGradient>
+          </defs>
+          <path d="M68 720 L92 372 C100 318 134 294 176 286 L244 286 C286 294 320 318 328 372 L352 720 Z" fill="url(#cycSuit)" stroke="#05080b" stroke-width="4" />
+          <path d="M78 366 C88 308 136 284 186 284 L210 326 L234 284 C284 284 332 308 342 366 L306 402 C282 372 252 360 210 374 C168 360 138 372 114 402 Z" fill="url(#cycGold)" stroke="#070a0e" stroke-width="3.5" stroke-linejoin="round" />
+          <path d="M168 380 L210 356 L252 380 L244 544 L210 568 L176 544 Z" fill="url(#cycGold)" stroke="#070a0e" stroke-width="3" />
+          <path d="M126 306 L278 468 M294 306 L142 468" stroke="#0b1016" stroke-width="14" stroke-linecap="round" />
+          <circle cx="106" cy="340" r="16" fill="#d92942" stroke="#070a0e" stroke-width="3" />
+          <path d="M97 331 L115 349 M115 331 L97 349" stroke="#070a0e" stroke-width="4.5" stroke-linecap="round" />
+          <rect x="132" y="556" width="156" height="32" rx="4" fill="#6f4728" stroke="#070a0e" stroke-width="3" />
+          <rect x="142" y="548" width="34" height="44" rx="5" fill="#8b5a34" stroke="#070a0e" stroke-width="2.5" />
+          <rect x="244" y="548" width="34" height="44" rx="5" fill="#8b5a34" stroke="#070a0e" stroke-width="2.5" />
+          <rect x="184" y="548" width="52" height="46" rx="4" fill="url(#cycGold)" stroke="#070a0e" stroke-width="3" />
+          <rect x="192" y="556" width="36" height="30" rx="2" fill="#c9223b" />
+          <path d="M196 560 L224 582 M224 560 L196 582" stroke="#090b0e" stroke-width="4.5" stroke-linecap="round" />
+          <path d="M184 228 L236 228 L236 294 L210 314 L184 294 Z" fill="url(#cycSkin)" stroke="#070a0e" stroke-width="2.8" />
+          <path d="M168 150 Q168 112 210 112 Q252 112 252 150 L248 206 Q238 242 210 250 Q182 242 172 206 Z" fill="url(#cycSkin)" stroke="#070a0e" stroke-width="3" />
+          <path d="M164 152 C156 122 170 94 194 94 C202 82 222 82 232 94 C252 94 266 122 256 152 C240 132 180 132 164 152 Z" fill="#6d4329" stroke="#070a0e" stroke-width="3" stroke-linejoin="round" />
+          <path d="M160 154 L260 148 L256 190 L164 194 Z" fill="url(#cycGold)" stroke="#070a0e" stroke-width="3.2" stroke-linejoin="round" />
+          <path d="M166 170 L254 166 L252 178 L168 182 Z" fill="url(#cycRuby)" />
+          <line x1="148" y1="175" x2="274" y2="171" stroke="#ff5e73" stroke-width="4" stroke-opacity="0.78" />
+          <path d="M196 220 Q210 214 224 220" fill="none" stroke="#5c3624" stroke-width="2.8" stroke-linecap="round" />
+        </svg>`,
+        wanda: `<svg class="portrait-svg" viewBox="0 0 420 720" xmlns="http://www.w3.org/2000/svg" aria-label="Ilustração estilizada da Feiticeira Escarlate (Wanda Maximoff)">
+          <defs>
+            <linearGradient id="wandaCloak" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#c91f3b" />
+              <stop offset="55%" stop-color="#7c1024" />
+              <stop offset="100%" stop-color="#2c060e" />
+            </linearGradient>
+            <linearGradient id="wandaSuit" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stop-color="#a81b34" />
+              <stop offset="55%" stop-color="#5d0e1c" />
+              <stop offset="100%" stop-color="#20070c" />
+            </linearGradient>
+            <linearGradient id="wandaTiara" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#ff6b81" />
+              <stop offset="50%" stop-color="#d61e3c" />
+              <stop offset="100%" stop-color="#690a19" />
+            </linearGradient>
+            <linearGradient id="wandaSkin" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stop-color="#f0c7ae" />
+              <stop offset="100%" stop-color="#c99579" />
+            </linearGradient>
+            <radialGradient id="wandaChaos" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="#ff99aa" stop-opacity="0.95" />
+              <stop offset="45%" stop-color="#ff2449" stop-opacity="0.55" />
+              <stop offset="100%" stop-color="#ff2449" stop-opacity="0" />
+            </radialGradient>
+          </defs>
+          <!-- Capa Escarlate -->
+          <path d="M58 720 L92 334 C108 292 146 276 184 276 L236 276 C274 276 312 292 328 334 L362 720 Z" fill="url(#wandaCloak)" stroke="#120408" stroke-width="4" />
+          <!-- Cabelos longos ondulados -->
+          <path d="M138 142 C108 192 98 286 118 398 C142 384 160 356 172 318 L174 166 Z" fill="#46221c" stroke="#160908" stroke-width="3" />
+          <path d="M282 142 C312 192 322 286 302 398 C278 384 260 356 248 318 L246 166 Z" fill="#46221c" stroke="#160908" stroke-width="3" />
+          <!-- Traje / Corpete -->
+          <path d="M148 314 C166 296 190 296 210 318 C230 296 254 296 272 314 L296 720 L124 720 Z" fill="url(#wandaSuit)" stroke="#120408" stroke-width="3.5" />
+          <path d="M158 342 L210 398 L262 342 L248 548 L210 582 L172 548 Z" fill="#8f142b" stroke="#22060c" stroke-width="2.5" />
+          <path d="M168 352 L210 392 L252 352" fill="none" stroke="#ff7a90" stroke-width="3" stroke-opacity="0.7" />
+          <!-- Pescoço e rosto -->
+          <path d="M188 238 L232 238 L228 298 L210 318 L192 298 Z" fill="url(#wandaSkin)" stroke="#1a0b0a" stroke-width="2.5" />
+          <path d="M168 154 Q168 118 210 118 Q252 118 252 154 L246 214 Q236 250 210 258 Q184 250 174 214 Z" fill="url(#wandaSkin)" stroke="#1a0b0a" stroke-width="3" />
+          <path d="M156 160 C158 106 184 94 210 96 C236 94 262 106 264 160 C244 132 176 132 156 160 Z" fill="#46221c" />
+          <!-- Tiara Clássica da Feiticeira Escarlate -->
+          <path d="M162 178 L166 136 L186 154 L194 94 L210 144 L226 94 L234 154 L254 136 L258 178 L244 188 L238 162 L210 172 L182 162 L176 188 Z" fill="url(#wandaTiara)" stroke="#160408" stroke-width="2.6" stroke-linejoin="round" />
+          <!-- Olhos luminosos de Magia do Caos -->
+          <ellipse cx="192" cy="194" rx="7.5" ry="3.6" fill="#ffd6de" stroke="#2a060d" stroke-width="1.5" />
+          <ellipse cx="228" cy="194" rx="7.5" ry="3.6" fill="#ffd6de" stroke="#2a060d" stroke-width="1.5" />
+          <circle cx="192" cy="194" r="2.6" fill="#ff2449" />
+          <circle cx="228" cy="194" r="2.6" fill="#ff2449" />
+          <path d="M194 226 Q210 234 226 226" fill="none" stroke="#8a3340" stroke-width="2.8" stroke-linecap="round" />
+          <!-- Orbes de Magia do Caos nas mãos -->
+          <circle cx="106" cy="494" r="56" fill="url(#wandaChaos)" />
+          <circle cx="314" cy="494" r="56" fill="url(#wandaChaos)" />
+          <circle cx="106" cy="494" r="14" fill="#ffb8c4" fill-opacity="0.9" />
+          <circle cx="314" cy="494" r="14" fill="#ffb8c4" fill-opacity="0.9" />
+          <path d="M74 494 Q106 458 138 494 Q106 530 74 494 Z" fill="none" stroke="#ff6b81" stroke-width="2.5" stroke-opacity="0.85" />
+          <path d="M282 494 Q314 458 346 494 Q314 530 282 494 Z" fill="none" stroke="#ff6b81" stroke-width="2.5" stroke-opacity="0.85" />
+        </svg>`
+      };
+
+      function getPortraitSvg(charId, prefix) {
+        const raw = PORTRAIT_SVGS[charId] || PORTRAIT_SVGS.loki;
+        return raw.replace(/(id="|url\(#)/g, `$1${prefix}-`);
+      }
+
+      const OFFENSIVE_ATTRS = ["melee", "agility", "ego", "logic"];
+
+      const COLUMN_INFO = {
+        habilidade: {
+          title: "HABILIDADE",
+          desc: "Valor somado às rolagens de 3d6 (incluindo o Dado Especial) em testes de ataque, magia ou ações ligadas àquele atributo. Nos atributos ofensivos, também soma ao Bônus de Dano."
+        },
+        defesa: {
+          title: "DEFESA",
+          desc: "Número-alvo (10 + Atributo + bônus) que inimigos precisam alcançar ou superar para acertar ataques físicos, mentais ou místicos contra este atributo."
+        },
+        foraCombate: {
+          title: "FORA DE COMBATE",
+          desc: "Modificador aplicado em testes narrativos, investigativos, sociais ou de exploração fora da ordem de turnos de combate."
+        }
+      };
+
+      const CHARACTER_IDS = ["loki", "ciclope", "wanda"];
+
+      const CHARACTERS = {
+        loki: {
+          id: "loki",
+          firstName: "LOKI",
+          lastName: "LAUFEYSON",
+          fullName: "Loki Laufeyson",
+          gmTitle: "LOKI LAUFEYSON",
+          menuSub: "LAUFEYSON • MAGIA & ILUSÃO",
+          shortStats: "C:0 • A:3 • R:3 • V:6 • E:7 • L:3",
+          rank: 4,
+          damageMultipliers: {
+            melee: 0,
+            agility: 0,
+            ego: 0,
+            logic: 0
+          },
+          damageReduction: {
+            health: 0,
+            focus: 0
+          },
+          defaultVitals: { saude: 90, saudeMax: 90, focus: 180, focusMax: 180, karma: 1 },
+          defaultConcPower: "MIRROR IMAGES",
+          traits: [
+            {
+              en: "Combat Reflexes",
+              pt: "Reflexos de Combate",
+              tag: "+1 Reação",
+              desc: "O personagem reage incrivelmente rápido durante a luta. Ele ganha 1 reação adicional a cada turno."
+            },
+            {
+              en: "Connections: Outsiders",
+              pt: "Conexões: Forasteiros",
+              tag: "Teste de Ego",
+              desc: "O personagem conhece alguém com acesso e conhecimento sobre seres de outros mundos, dimensões ou tempos. Ao fazer um teste de Ego, ele pode pedir ajuda ao contato na forma de pistas, informações ou recursos."
+            },
+            {
+              en: "Enhanced Physique",
+              pt: "Físico Aprimorado",
+              tag: "+1 Tamanho",
+              desc: "O personagem é bem mais forte que um humano comum. Trate-o como se fosse uma categoria de tamanho maior para fins de erguer, carregar, empurrar, balançar e arremessar objetos."
+            },
+            {
+              en: "Dealmaker",
+              pt: "Negociador",
+              tag: "Edge",
+              desc: "Hábil na arte de negociação. Concede um Edge (vantagem) em qualquer teste de ação relacionado a fazer acordos ou negociações."
+            },
+            {
+              en: "Font of Information",
+              pt: "Fonte de Informação",
+              tag: "Edge • Logic",
+              desc: "O personagem possui vasto conhecimento geral. Concede um Edge (vantagem) em testes de Logic que envolvam conhecimento ou sabedoria acumulada."
+            },
+            {
+              en: "Fresh Eyes",
+              pt: "Olhar Novo",
+              tag: "Edge • Logic",
+              desc: "Por vir de fora ou ter um ponto de vista incomum, traz perspectivas inéditas para os problemas. Concede um Edge (vantagem) em testes de Logic ao se deparar com algo pela primeira vez."
+            },
+            {
+              en: "Glibness",
+              pt: "Lábia",
+              tag: "Edge • Ego",
+              desc: "Consegue puxar conversa com qualquer um e convencê-los a ajudar. Concede um Edge (vantagem) em testes de Ego para persuadir personagens com quem esteja falando pela primeira vez."
+            },
+            {
+              en: "God Heritage",
+              pt: "Herança Divina",
+              tag: "Edge • Domínio",
+              desc: "O personagem (ou um ancestral) é um deus de algo específico. Concede um Edge (vantagem) ao realizar ações ou interagir com coisas relacionadas diretamente ao domínio de que ele é deus."
+            },
+            {
+              en: "Leverage",
+              pt: "Influência / Chantagear",
+              tag: "Edge • Logic/Ego",
+              desc: "Sabe descobrir o que as pessoas querem e usar isso a seu favor. Concede um Edge (vantagem) em testes de Logic para investigar pessoas e em testes de Ego para persuadir pessoas investigadas por ele."
+            },
+            {
+              en: "Stranger",
+              pt: "Estranho",
+              tag: "Trouble • Karma",
+              isTrouble: true,
+              desc: "O personagem não entende os costumes locais. Ele sofre Trouble (desvantagem) em testes feitos para decifrar costumes locais ou ao tentar se passar por um habitante local. Por ser uma limitação, rende Karma quando atrapalhar o personagem."
+            }
+          ],
+          tags: [
+            {
+              en: "Public Identity",
+              pt: "Identidade Pública",
+              tag: "Rótulo",
+              desc: "A identidade real do herói é de conhecimento público. Torna mais fácil pedir ajuda a amigos, autoridades ou ao público, mas facilita para que inimigos o encontrem e ameacem quem ele ama."
+            },
+            {
+              en: "Sorcerous",
+              pt: "Feiticeiro / Místico",
+              tag: "Pré-requisito",
+              desc: "O personagem dedicou-se ao estudo da magia tradicional (feitiçaria). Funciona como pré-requisito para selecionar e usar feitiços do Power Set de Sorcery."
+            },
+            {
+              en: "Supernatural",
+              pt: "Sobrenatural",
+              tag: "Origem Mística",
+              desc: "Identifica que os poderes do personagem têm origem mística ou mágica. Interage com poderes que detectam ou afetam a magia (como Sense Supernatural)."
+            },
+            {
+              en: "Worshipped",
+              pt: "Cultuado",
+              tag: "Divindade",
+              desc: "O personagem é venerado e adorado como uma divindade por um grupo de seguidores ou fiéis. Isso permite obter favores, devotos e respeito narrativo de seus cultuadores."
+            }
+          ],
+          attributes: [
+            {
+              id: "melee",
+              label: "CORPO A CORPO",
+              ability: 0,
+              defense: 10,
+              nonCombat: 0,
+              desc: "Força física, combate desarmado, ataques com adagas/armas brancas e disputas de agarrar ou empurrar."
+            },
+            {
+              id: "agility",
+              label: "AGILIDADE",
+              ability: 3,
+              defense: 13,
+              nonCombat: 3,
+              desc: "Reflexos, esquiva, ataques à distância, acrobacia, furtividade e precisão manual."
+            },
+            {
+              id: "resilience",
+              label: "RESILIÊNCIA",
+              ability: 3,
+              defense: 13,
+              nonCombat: 3,
+              desc: "Vigor físico, resistência a venenos, fadiga e impacto direto na reserva de Saúde (30 × Resiliência = 90)."
+            },
+            {
+              id: "vigilance",
+              label: "VIGILÂNCIA",
+              ability: 6,
+              defense: 16,
+              nonCombat: 6,
+              desc: "Percepção, iniciativa, atenção a emboscadas e reserva de Focus (30 × Vigilância = 180)."
+            },
+            {
+              id: "ego",
+              label: "EGO",
+              ability: 7,
+              defense: 17,
+              nonCombat: 7,
+              desc: "Força de vontade, carisma, persuasão, enganação e o principal atributo ofensivo para magias e ilusões de Loki."
+            },
+            {
+              id: "logic",
+              label: "LÓGICA",
+              ability: 3,
+              defense: 13,
+              nonCombat: 3,
+              desc: "Intelecto, dedução, tática, conhecimento arcano e capacidade de investigar pessoas e mistérios."
+            }
+          ],
+          powerGroups: [
+            {
+              title: "MAGIC BASIC",
+              iconKey: "magic",
+              powers: [
+                {
+                  name: "SENSE SUPERNATURAL",
+                  cost: 0,
+                  action: "Padrão",
+                  range: "Linha de Visão / Área",
+                  desc: "Permite perceber a presença de energias místicas, artefatos encantados, portais dimensionais e criaturas sobrenaturais nas proximidades."
+                },
+                {
+                  name: "DISPEL SPELL",
+                  cost: 5,
+                  action: "Padrão",
+                  range: "10 espaços",
+                  desc: "Dissipa ou cancela um feitiço ativo ou efeito mágico em andamento mediante teste de Ego contra a Defesa de Ego do conjurador."
+                },
+                {
+                  name: "MAGIS (SOURCE)",
+                  cost: 0,
+                  action: "Passiva",
+                  range: "Pessoal",
+                  desc: "Canaliza energia arcana diretamente da fonte mística, habilitando a conjuração de feitiços avançados e reduzindo interferências menores."
+                },
+                {
+                  name: "FLAMES OF THE FALTINE",
+                  cost: 5,
+                  action: "Padrão",
+                  range: "10 espaços",
+                  desc: "Conjura chamas místicas etéreas contra um alvo (Ego vs Defesa de Agilidade), causando dano de Saúde (Fogo). Permite gastar Focus extra para ampliar o bônus de dano (+1 a cada 2 Focus).",
+                  attack: {
+                    attr: "ego",
+                    vsDefense: "Agilidade",
+                    damageType: "health",
+                    damageLabel: "Saúde (Fogo)",
+                    canBoostWithFocus: true,
+                    halfOnNormal: false,
+                    defaultMode: "normal",
+                    fantasticEffect: "Alvo pega fogo e sofre 5 de dano de Saúde por turno até apagar as chamas."
+                  }
+                },
+                {
+                  name: "WINDS OF WATOOMB",
+                  cost: 5,
+                  action: "Padrão",
+                  range: "Cone / 10 espaços",
+                  desc: "Invoca uma rajada de ventos místicos que afasta inimigos, dissipa névoas ou projéteis e pode derrubar alvos que falhem em resistir (controle tático, sem dano direto)."
+                }
+              ]
+            },
+            {
+              title: "HEALER",
+              iconKey: "healer",
+              powers: [
+                {
+                  name: "HEALING HANDS",
+                  cost: 5,
+                  action: "Padrão",
+                  range: "Toque",
+                  desc: "Canaliza energia restauradora pelas mãos para recuperar pontos de Saúde de um aliado tocado (ou de si mesmo), aliviando ferimentos recentes.",
+                  healing: {
+                    defaultAmount: 15
+                  }
+                }
+              ]
+            },
+            {
+              title: "ILUSION",
+              iconKey: "illusion",
+              powers: [
+                {
+                  name: "ILLUMINATION",
+                  cost: 0,
+                  action: "Padrão",
+                  range: "10 espaços",
+                  desc: "Cria esferas ou focos de luz ilusória controlável para iluminar áreas escuras, sinalizar ou distrair observadores."
+                },
+                {
+                  name: "INVISIBILITY",
+                  cost: 5,
+                  action: "Padrão / Concentração",
+                  range: "Pessoal",
+                  usesConcentration: true,
+                  desc: "Dobra a luz ao redor de Loki, tornando-o completamente invisível enquanto mantiver concentração ou até realizar um ataque direto."
+                },
+                {
+                  name: "ANIMATED ILLUSION",
+                  cost: 5,
+                  action: "Padrão / Concentração",
+                  range: "10 espaços",
+                  usesConcentration: true,
+                  desc: "Projeta uma ilusão visual e sonora em movimento realista (como um duplo, criatura ou cena inteira) que reage sob seu comando."
+                },
+                {
+                  name: "EXTEND INVISIBILITY",
+                  cost: 5,
+                  action: "Padrão / Concentração",
+                  range: "Toque",
+                  usesConcentration: true,
+                  desc: "Estende o véu da invisibilidade para cobrir um objeto grande ou outro aliado próximo."
+                },
+                {
+                  name: "FLARE",
+                  cost: 5,
+                  action: "Padrão",
+                  range: "10 espaços",
+                  desc: "Dispara um clarão repentino de luz ilusória que ofusca e impõe Trouble em ataques e percepção aos inimigos atingidos."
+                },
+                {
+                  name: "GRAND ILLUSION",
+                  cost: 15,
+                  action: "Padrão / Concentração",
+                  range: "Área Ampla",
+                  usesConcentration: true,
+                  desc: "Altera a percepção de todo um ambiente com visão, som, cheiro e textura convincentes, capaz de enganar múltiplos inimigos simultaneamente."
+                },
+                {
+                  name: "GROUP INVISIBILITY",
+                  cost: 10,
+                  action: "Padrão / Concentração",
+                  range: "Aliados Próximos",
+                  usesConcentration: true,
+                  desc: "Oculta Loki e seus aliados próximos sob o mesmo manto de invisibilidade para infiltrações ou retiradas estratégicas."
+                },
+                {
+                  name: "MIRROR IMAGES",
+                  cost: 5,
+                  action: "Padrão / Concentração",
+                  range: "Pessoal",
+                  usesConcentration: true,
+                  desc: "Cria múltiplas duplicatas ilusórias ao redor de Loki que imitam seus movimentos, confundindo atacantes e desviando golpes diretos."
+                },
+                {
+                  name: "SILENCE SELF",
+                  cost: 5,
+                  action: "Padrão / Concentração",
+                  range: "Pessoal",
+                  usesConcentration: true,
+                  desc: "Abafa completamente qualquer som produzido por Loki (passos, voz, equipamentos), garantindo vantagem em aproximações furtivas."
+                },
+                {
+                  name: "STATIC ILLUSION",
+                  cost: 5,
+                  action: "Padrão",
+                  range: "10 espaços",
+                  desc: "Cria uma imagem parada tridimensional (parede falsa, porta, objeto ou camuflagem) que permanece estável sem exigir esforço contínuo."
+                }
+              ]
+            }
+          ],
+          concentrationOptions: [
+            "Concentração Geral",
+            "INVISIBILITY",
+            "ANIMATED ILLUSION",
+            "EXTEND INVISIBILITY",
+            "GRAND ILLUSION",
+            "GROUP INVISIBILITY",
+            "MIRROR IMAGES",
+            "SILENCE SELF"
+          ]
+        },
+
+        ciclope: {
+          id: "ciclope",
+          firstName: "CICLOPE",
+          lastName: "SCOTT SUMMERS",
+          fullName: "Ciclope (Scott Summers)",
+          gmTitle: "CICLOPE",
+          menuSub: "SCOTT SUMMERS • ELEMENTAL & TÁTICAS",
+          shortStats: "C:2 • A:5 • R:2 • V:4 • E:5 • L:3",
+          rank: 4,
+          damageMultipliers: {
+            melee: 0,
+            agility: 4,
+            ego: 0,
+            logic: 0
+          },
+          damageReduction: {
+            health: 0,
+            focus: 0
+          },
+          defaultVitals: { saude: 60, saudeMax: 60, focus: 120, focusMax: 120, karma: 1 },
+          defaultConcPower: "OPERATIONS CENTER",
+          traits: [
+            {
+              en: "Combat Reflexes",
+              pt: "Reflexos de Combate",
+              tag: "+1 Reação",
+              desc: "Treinamento intenso na Sala de Perigo permite reagir instantaneamente durante combates. Concede 1 reação adicional a cada turno."
+            },
+            {
+              en: "Determination",
+              pt: "Determinação",
+              tag: "Vontade Férrea",
+              desc: "Scott raramente recua mesmo quando tudo parece perdido. Concede Edge em testes para resistir a intimidação, medo ou controle mental."
+            },
+            {
+              en: "Presence",
+              pt: "Presença de Líder",
+              tag: "Edge • Ego",
+              desc: "Impõe respeito natural no campo de batalha. Concede Edge em testes de Ego voltados a comandar, coordenar ou inspirar aliados."
+            },
+            {
+              en: "Situational Awareness",
+              pt: "Consciência Situacional",
+              tag: "Edge • Iniciativa",
+              desc: "Analisa ângulos, cobertura e movimentação inimiga em segundos. Concede Edge em testes de Iniciativa e Percepção tática."
+            },
+            {
+              en: "Connections: Super Heroes",
+              pt: "Conexões: X-Men / Heróis",
+              tag: "Contato",
+              desc: "Possui acesso direto à rede dos X-Men e aliados mutantes para obter transporte, informações estratégicas ou reforços."
+            },
+            {
+              en: "Gear Reliance: Visor",
+              pt: "Dependência: Visor de Quartzo-Rubi",
+              tag: "Trouble • Karma",
+              isTrouble: true,
+              desc: "Seus olhos emitem rajadas concussivas ininterruptas sempre que abertos sem o visor ou óculos de quartzo-rubi. Perder ou ter o visor danificado gera complicações severas (e rende Karma)."
+            }
+          ],
+          tags: [
+            {
+              en: "X-Gene",
+              pt: "Gene-X (Mutante)",
+              tag: "Origem",
+              desc: "Seus poderes são biológicos de origem mutante, interagindo com detectores de mutantes (como Sentinelas e Cérebro)."
+            },
+            {
+              en: "Heroic",
+              pt: "Heroico",
+              tag: "Conduta",
+              desc: "Age para proteger inocentes e mutantes, garantindo Karma inicial e peso narrativo ao liderar pelo exemplo."
+            },
+            {
+              en: "Hounded",
+              pt: "Perseguido",
+              tag: "Narrativo • Karma",
+              isTrouble: true,
+              desc: "Como mutante e líder dos X-Men, enfrenta preconceito, caçadores e perseguição de organizações antimutantes."
+            },
+            {
+              en: "Secret / Codename",
+              pt: "Líder de Campo",
+              tag: "Autoridade",
+              desc: "Reconhecido mundialmente como o estrategista-chefe de campo dos X-Men, inspirando confiança em aliados e cautela em vilões."
+            }
+          ],
+          attributes: [
+            {
+              id: "melee",
+              label: "CORPO A CORPO",
+              ability: 2,
+              defense: 12,
+              nonCombat: 2,
+              desc: "Treinamento marcial sólido dos X-Men para combate corpo a corpo, desarmes e defesa pessoal."
+            },
+            {
+              id: "agility",
+              label: "AGILIDADE",
+              ability: 5,
+              defense: 15,
+              nonCombat: 9,
+              desc: "Principal atributo ofensivo das rajadas ópticas de Ciclope. Com Accuracy 1–4, recebe +4 no Multiplicador de Dano de Agilidade (Rank + 4) e +4 em testes Fora de Combate (5 + 4 = 9)."
+            },
+            {
+              id: "resilience",
+              label: "RESILIÊNCIA",
+              ability: 2,
+              defense: 12,
+              nonCombat: 2,
+              desc: "Resistência física e fôlego em batalhas prolongadas (Saúde base: 30 × Resiliência = 60; sustentada por Do This All Day)."
+            },
+            {
+              id: "vigilance",
+              label: "VIGILÂNCIA",
+              ability: 4,
+              defense: 14,
+              nonCombat: 4,
+              desc: "Atenção tática, iniciativa no campo de batalha e reserva de Focus (30 × Vigilância = 120)."
+            },
+            {
+              id: "ego",
+              label: "EGO",
+              ability: 5,
+              defense: 15,
+              nonCombat: 5,
+              desc: "Liderança firme, disciplina mental e atributo central para poderes de Tactics e comando de esquadrão."
+            },
+            {
+              id: "logic",
+              label: "LÓGICA",
+              ability: 3,
+              defense: 13,
+              nonCombat: 3,
+              desc: "Cálculo instantâneo de ângulos de ricochete, leitura espacial e planejamento estratégico."
+            }
+          ],
+          powerGroups: [
+            {
+              title: "ELEMENTAL",
+              iconKey: "elemental",
+              powers: [
+                {
+                  name: "ELEMENTAL BURST",
+                  cost: 0,
+                  action: "Padrão",
+                  range: "10 espaços",
+                  desc: "Dispara uma rajada óptica concussiva precisa de energia rubi (Agilidade vs Defesa de Agilidade), aplicando o multiplicador completo de Accuracy 1–4.",
+                  attack: {
+                    attr: "agility",
+                    vsDefense: "Agilidade",
+                    damageType: "health",
+                    damageLabel: "Saúde (Força/Energia)",
+                    canBoostWithFocus: false,
+                    halfOnNormal: false,
+                    defaultMode: "normal",
+                    fantasticEffect: "Impacto concussivo: alvo sofre Trouble em todas as ações por 1 rodada."
+                  }
+                },
+                {
+                  name: "ELEMENTAL BLAST",
+                  cost: 5,
+                  action: "Padrão",
+                  range: "10 espaços (Área)",
+                  desc: "Abre a fenda do visor para liberar uma explosão óptica ampla (Agilidade com Edge vs Defesa de Agilidade). Permite gastar Focus extra para ampliar o bônus de dano (+1 a cada 2 Focus).",
+                  attack: {
+                    attr: "agility",
+                    vsDefense: "Agilidade",
+                    damageType: "health",
+                    damageLabel: "Saúde (Força/Energia)",
+                    canBoostWithFocus: true,
+                    halfOnNormal: false,
+                    defaultMode: "edge",
+                    fantasticEffect: "Explosão concussiva: dano dobrado e alvos sofrem Trouble em todas as ações por 1 rodada."
+                  }
+                },
+                {
+                  name: "ELEMENTAL RICOCHET",
+                  cost: 5,
+                  action: "Padrão",
+                  range: "10 espaços",
+                  desc: "Calcula ângulos perfeitos para ricochetear a rajada óptica em paredes, tetos ou objetos (Agilidade vs Defesa de Agilidade), ignorando cobertura.",
+                  attack: {
+                    attr: "agility",
+                    vsDefense: "Agilidade",
+                    damageType: "health",
+                    damageLabel: "Saúde (Força/Energia)",
+                    canBoostWithFocus: false,
+                    halfOnNormal: false,
+                    defaultMode: "normal",
+                    fantasticEffect: "Ricochete perfeito: dano dobrado e dispara um ataque adicional imediato contra outro alvo."
+                  }
+                },
+                {
+                  name: "ELEMENTAL PUSH",
+                  cost: 5,
+                  action: "Padrão",
+                  range: "10 espaços",
+                  desc: "Projeta um feixe largo de pura força cinética (Ego vs Defesa de Agilidade) capaz de empurrar, arremessar para trás e derrubar inimigos sem dano letal direto.",
+                  attack: {
+                    attr: "ego",
+                    vsDefense: "Agilidade",
+                    noDamage: true,
+                    defaultMode: "normal",
+                    fantasticEffect: "Empurrão máximo: alvo é arremessado para longe e cai derrubado (Prone)."
+                  }
+                },
+                {
+                  name: "SUPERNOVA",
+                  cost: 15,
+                  action: "Padrão",
+                  range: "Área Ampla",
+                  desc: "Libera o poder máximo das rajadas ópticas em área (Ego vs Defesa de Resiliência). Causa metade do dano em acerto comum, dano cheio + efeito em Sucesso Fantástico, e aceita Focus extra (+1 bônus a cada 2 Focus).",
+                  attack: {
+                    attr: "ego",
+                    vsDefense: "Resiliência",
+                    damageType: "health",
+                    damageLabel: "Saúde (Área)",
+                    canBoostWithFocus: true,
+                    halfOnNormal: true,
+                    defaultMode: "normal",
+                    fantasticEffect: "Onda concussiva total: causa dano regular cheio na área inteira e impõe Trouble por 1 rodada."
+                  }
+                }
+              ]
+            },
+            {
+              title: "TACTICS",
+              iconKey: "tactics",
+              powers: [
+                {
+                  name: "INSPIRATION",
+                  cost: 5,
+                  action: "Padrão",
+                  range: "Linha de Visão",
+                  desc: "Palavras decisivas de comando que restauram a confiança de um aliado, concedendo Edge (vantagem) em sua próxima rolagem de ação."
+                },
+                {
+                  name: "BATTLE PLAN",
+                  cost: 5,
+                  action: "Padrão / Concentração",
+                  range: "Aliados",
+                  usesConcentration: true,
+                  desc: "Define um plano tático coordenado para a equipe. Enquanto mantiver Concentração, aliados que seguirem a manobra recebem Edge nas ações planejadas."
+                },
+                {
+                  name: "FOCUS FIRE",
+                  cost: 5,
+                  action: "Padrão",
+                  range: "Linha de Visão",
+                  desc: "Designa um alvo prioritário no campo de batalha; todos os aliados que concentrarem ataques contra esse inimigo ganham Edge para acertar."
+                },
+                {
+                  name: "CHANGE OF PLANS",
+                  cost: 5,
+                  action: "Reação",
+                  range: "Aliados",
+                  desc: "Adapta instantaneamente a estratégia diante de uma ameaça inesperada, permitindo reajustar posições ou conceder uma nova chance tática a um aliado."
+                },
+                {
+                  name: "COMBAT SUPPORT",
+                  cost: 5,
+                  action: "Reação",
+                  range: "Linha de Visão",
+                  desc: "Coordena cobertura e avisos rápidos no calor da luta, auxiliando um aliado a mitigar um ataque recebido ou melhorar sua defesa."
+                },
+                {
+                  name: "OPERATIONS CENTER",
+                  cost: 10,
+                  action: "Padrão / Concentração",
+                  range: "Campo de Batalha",
+                  usesConcentration: true,
+                  signature: true,
+                  desc: "★ PODER DE DESTAQUE: Transforma Ciclope no cérebro tático absoluto do combate! Enquanto mantiver Concentração, coordena múltiplos aliados simultaneamente como uma central de operações viva — distribuindo ordens imediatas, cobertura coordenada e Edge estratégico contínuo para o esquadrão inteiro."
+                }
+              ]
+            },
+            {
+              title: "MARTIAL ARTS",
+              iconKey: "martial",
+              powers: [
+                {
+                  name: "DO THIS ALL DAY",
+                  cost: 0,
+                  action: "Padrão / Reação",
+                  range: "Pessoal",
+                  desc: "Fôlego inabalável de veterano: gasta Focus à escolha para recuperar 2 pontos de Saúde para cada 1 ponto de Focus gasto (limitado à Saúde Máxima).",
+                  recovery: {
+                    ratioHealthPerFocus: 2,
+                    defaultFocusSpend: 10
+                  }
+                }
+              ]
+            },
+            {
+              title: "BASIC POWERS",
+              iconKey: "basic",
+              powers: [
+                {
+                  name: "ACCURACY 1 - 4",
+                  cost: 0,
+                  action: "Passiva",
+                  range: "Pessoal",
+                  desc: "Precisão de elite nível 4: adiciona +4 ao Multiplicador de Dano em ataques de Agilidade (incluindo todas as rajadas ópticas) e +4 em testes de Agilidade Fora de Combate (total +9)."
+                }
+              ]
+            }
+          ],
+          concentrationOptions: [
+            "Concentração Geral",
+            "OPERATIONS CENTER",
+            "BATTLE PLAN"
+          ]
+        },
+
+        wanda: {
+          id: "wanda",
+          firstName: "FEITICEIRA ESCARLATE",
+          lastName: "WANDA MAXIMOFF",
+          fullName: "Feiticeira Escarlate",
+          gmTitle: "FEITICEIRA ESCARLATE",
+          menuSub: "WANDA MAXIMOFF • TELECINESE & ENERGIA",
+          shortStats: "C:0 • A:3 • R:2 • V:4 • E:5 • L:6",
+          rank: 4,
+          damageMultipliers: {
+            melee: 0,
+            agility: 0,
+            ego: 0,
+            logic: 4
+          },
+          damageReduction: {
+            health: 0,
+            focus: 0
+          },
+          defaultVitals: { saude: 60, saudeMax: 60, focus: 120, focusMax: 120, karma: 1 },
+          defaultConcPower: "TELEKINETIC MANIPULATION",
+          traits: [
+            {
+              en: "Combat Reflexes",
+              pt: "Reflexos de Combate",
+              tag: "+1 Reação",
+              desc: "Ganha 1 reação adicional a cada turno para responder rapidamente a ameaças durante o combate."
+            },
+            {
+              en: "Iron Will",
+              pt: "Vontade de Ferro",
+              tag: "Edge • Ego/Lógica",
+              desc: "Disciplina mental extraordinária. Concede Edge (vantagem) em testes para resistir a controle mental, medo ou manipulação psíquica."
+            },
+            {
+              en: "Presence",
+              pt: "Presença",
+              tag: "Edge • Ego",
+              desc: "Aura arcana imponente que concede Edge (vantagem) em testes sociais de impacto ou intimidação."
+            },
+            {
+              en: "Connections: Super Heroes",
+              pt: "Conexões: Vingadores / Heróis",
+              tag: "Contato",
+              desc: "Possui acesso a aliados heróis, recursos estratégicos e informações místicas da comunidade super-heroica."
+            },
+            {
+              en: "Weird",
+              pt: "Sobrenatural / Singular",
+              tag: "Narrativo",
+              desc: "Sua energia caótica singular é perceptível por sensitivos místicos e sensores avançados de anomalias."
+            },
+            {
+              en: "Anxious / Haunted Past",
+              pt: "Passado Assombrado",
+              tag: "Trouble • Karma",
+              isTrouble: true,
+              desc: "Memórias dolorosas ou instabilidade emocional podem atrapalhar em momentos de pressão extrema. Por ser uma limitação, rende Karma quando complica a cena."
+            }
+          ],
+          tags: [
+            {
+              en: "Public Identity",
+              pt: "Identidade Pública",
+              tag: "Rótulo",
+              desc: "Conhecida publicamente como a Feiticeira Escarlate (Wanda Maximoff), com todo o peso e reconhecimento que o nome carrega."
+            },
+            {
+              en: "Sorcerous",
+              pt: "Feiticeira / Magia do Caos",
+              tag: "Pré-requisito",
+              desc: "Domínio arcano da Magia do Caos, servindo como base e pré-requisito para efeitos místicos."
+            },
+            {
+              en: "Supernatural",
+              pt: "Sobrenatural",
+              tag: "Origem Mística",
+              desc: "Identifica que seus poderes possuem natureza sobrenatural, interagindo com detecções e proteções místicas."
+            },
+            {
+              en: "Heroic",
+              pt: "Heroica",
+              tag: "Conduta",
+              desc: "Atua para proteger inocentes e redimir erros do passado, garantindo Karma inicial e peso moral na narrativa."
+            }
+          ],
+          attributes: [
+            {
+              id: "melee",
+              label: "CORPO A CORPO",
+              ability: 0,
+              defense: 10,
+              nonCombat: 0,
+              desc: "Combate físico desarmado, força bruta e disputas corporais diretas."
+            },
+            {
+              id: "agility",
+              label: "AGILIDADE",
+              ability: 3,
+              defense: 13,
+              nonCombat: 3,
+              desc: "Reflexos, esquiva, movimentação aérea com Levitation e disparos precisos de energia."
+            },
+            {
+              id: "resilience",
+              label: "RESILIÊNCIA",
+              ability: 2,
+              defense: 12,
+              nonCombat: 2,
+              desc: "Vigor físico e impacto direto na reserva de Saúde (30 × Resiliência = 60)."
+            },
+            {
+              id: "vigilance",
+              label: "VIGILÂNCIA",
+              ability: 4,
+              defense: 14,
+              nonCombat: 4,
+              desc: "Percepção, iniciativa e reserva de Focus (30 × Vigilância = 120)."
+            },
+            {
+              id: "ego",
+              label: "EGO",
+              ability: 5,
+              defense: 15,
+              nonCombat: 5,
+              desc: "Força de vontade, presença arcana e atributo ofensivo para ataques de energia em área (Elemental Barrage e Supernova)."
+            },
+            {
+              id: "logic",
+              label: "LÓGICA",
+              ability: 6,
+              defense: 16,
+              nonCombat: 10,
+              desc: "Principal atributo psíquico e telecinético de Wanda. Com Brilliance 4, recebe +4 no Multiplicador de Dano de Lógica (Rank + 4 = ×8) e +4 em testes Fora de Combate (6 + 4 = 10)."
+            }
+          ],
+          powerGroups: [
+            {
+              title: "TELECINESE",
+              iconKey: "telekinesis",
+              powers: [
+                {
+                  name: "TELEKINETIC MANIPULATION",
+                  cost: 0,
+                  action: "Padrão / Concentração",
+                  range: "20 espaços (5 × Rank)",
+                  usesConcentration: true,
+                  desc: "Rank 1: Move, ergue e manipula objetos físicos na linha de visão usando a mente. Disputas contra alguém segurando o objeto usam Lógica contra Defesa de Agilidade do oponente."
+                },
+                {
+                  name: "LEVITATION",
+                  cost: 0,
+                  action: "Movimento (Permanente)",
+                  range: "Pessoal",
+                  desc: "Rank 1: Permite flutuar e se deslocar pelo ar em qualquer direção usando a mente, com deslocamento aéreo igual à sua Velocidade de Corrida."
+                },
+                {
+                  name: "TELEKINETIC ATTACK",
+                  cost: 5,
+                  action: "Padrão",
+                  range: "20 espaços",
+                  desc: "Rank 2: Golpeia um alvo à distância com uma pancada de força telecinética (Lógica vs Defesa de Corpo a Corpo), aplicando o multiplicador de Lógica (Brilliance 4).",
+                  attack: {
+                    attr: "logic",
+                    vsDefense: "Corpo a Corpo",
+                    damageType: "health",
+                    damageLabel: "Saúde (Telecinético)",
+                    canBoostWithFocus: false,
+                    halfOnNormal: false,
+                    defaultMode: "normal",
+                    fantasticEffect: "Dano dobrado e alvo fica Atordoado (Stunned) por 1 rodada."
+                  }
+                },
+                {
+                  name: "TELEKINETIC GRAB",
+                  cost: 5,
+                  action: "Padrão / Concentração",
+                  range: "20 espaços",
+                  usesConcentration: true,
+                  desc: "Rank 2: Envolve e segura um inimigo à distância com força telecinética (Lógica vs Defesa de Corpo a Corpo), deixando-o Agarrado enquanto mantiver Concentração. Em Sucesso Fantástico, também pode deixá-lo Imobilizado (Pinned).",
+                  attack: {
+                    attr: "logic",
+                    vsDefense: "Corpo a Corpo",
+                    noDamage: true,
+                    defaultMode: "normal",
+                    fantasticEffect: "Alvo fica Agarrado e também Imobilizado (Pinned) enquanto mantiver Concentração."
+                  }
+                },
+                {
+                  name: "TELEKINETIC CRUSH",
+                  cost: 10,
+                  action: "Padrão / Reação",
+                  range: "Alvo Agarrado",
+                  desc: "Rank 3: Esmaga com pressão telecinética um inimigo que já esteja agarrado por Telekinetic Grab (Lógica vs Defesa de Resiliência).",
+                  attack: {
+                    attr: "logic",
+                    vsDefense: "Resiliência",
+                    damageType: "health",
+                    damageLabel: "Saúde (Telecinético)",
+                    canBoostWithFocus: false,
+                    halfOnNormal: false,
+                    defaultMode: "normal",
+                    fantasticEffect: "Dano dobrado e alvo fica Imobilizado (Pinned)."
+                  }
+                },
+                {
+                  name: "TELEKINETIC TOSS",
+                  cost: 10,
+                  action: "Padrão / Reação",
+                  range: "20 espaços",
+                  desc: "Rank 3: Arremessa telecineticamente uma pessoa agarrada por Telekinetic Grab contra outro alvo (Lógica vs Defesa de Agilidade). Em falha, apenas a pessoa arremessada sofre dano e cai derrubada; em sucesso, ambos sofrem dano.",
+                  attack: {
+                    attr: "logic",
+                    vsDefense: "Agilidade",
+                    damageType: "health",
+                    damageLabel: "Saúde (Impacto)",
+                    canBoostWithFocus: false,
+                    halfOnNormal: false,
+                    defaultMode: "normal",
+                    fantasticEffect: "Ambos sofrem dano dobrado e o segundo alvo também cai Derrubado (Prone)."
+                  }
+                }
+              ]
+            },
+            {
+              title: "ELEMENTAL: ENERGIA",
+              iconKey: "elemental",
+              powers: [
+                {
+                  name: "ELEMENTAL BURST (ENERGY)",
+                  cost: 0,
+                  action: "Padrão",
+                  range: "10 espaços",
+                  desc: "Rank 1: Dispara uma rajada rápida de energia contra um inimigo na linha de visão (Agilidade vs Defesa de Agilidade).",
+                  attack: {
+                    attr: "agility",
+                    vsDefense: "Agilidade",
+                    damageType: "health",
+                    damageLabel: "Saúde (Energia)",
+                    canBoostWithFocus: false,
+                    halfOnNormal: false,
+                    defaultMode: "normal",
+                    fantasticEffect: "Dano dobrado e alvo atingido fica Cego (Blinded) por 1 rodada."
+                  }
+                },
+                {
+                  name: "ELEMENTAL BLAST (ENERGY)",
+                  cost: 5,
+                  action: "Padrão (Edge)",
+                  range: "10 espaços",
+                  desc: "Rank 2: Dispara uma descarga concentrada de energia com vantagem (Agilidade com Edge vs Defesa de Agilidade), podendo gastar Focus extra para ampliar o dano (+1 no bônus a cada 2 Focus).",
+                  attack: {
+                    attr: "agility",
+                    vsDefense: "Agilidade",
+                    damageType: "health",
+                    damageLabel: "Saúde (Energia)",
+                    canBoostWithFocus: true,
+                    halfOnNormal: false,
+                    defaultMode: "edge",
+                    fantasticEffect: "Dano dobrado e alvo atingido fica Cego (Blinded) por 1 rodada."
+                  }
+                },
+                {
+                  name: "ELEMENTAL BARRAGE (ENERGY)",
+                  cost: 15,
+                  action: "Padrão (Área 10 espaços)",
+                  range: "Linha de Visão",
+                  desc: "Rank 4: Desfere uma barragem contínua de energia que atinge todos os inimigos a até 10 espaços de um ponto escolhido na linha de visão (Ego vs Defesa de Resiliência; metade do dano em acerto comum, dano cheio em Fantástico).",
+                  attack: {
+                    attr: "ego",
+                    vsDefense: "Resiliência",
+                    damageType: "health",
+                    damageLabel: "Saúde (Energia)",
+                    canBoostWithFocus: false,
+                    halfOnNormal: true,
+                    defaultMode: "normal",
+                    fantasticEffect: "Dano regular cheio na área e alvos atingidos ficam Cegos (Blinded) por 1 rodada."
+                  }
+                },
+                {
+                  name: "SUPERNOVA (ENERGY)",
+                  cost: 15,
+                  action: "Padrão (Área 10 espaços)",
+                  range: "10 espaços ao redor",
+                  signature: true,
+                  desc: "★ PODER DE DESTAQUE (Rank 4): Libera uma explosão massiva de energia a partir do próprio corpo, atingindo todos os inimigos a até 10 espaços (Ego vs Defesa de Resiliência). Metade do dano em acerto comum, dano total cheio em Sucesso Fantástico, com opção de gastar Focus extra (+1 no bônus de dano de Ego a cada 2 Focus).",
+                  attack: {
+                    attr: "ego",
+                    vsDefense: "Resiliência",
+                    damageType: "health",
+                    damageLabel: "Saúde (Energia)",
+                    canBoostWithFocus: true,
+                    halfOnNormal: true,
+                    defaultMode: "normal",
+                    fantasticEffect: "Dano total cheio em todos os inimigos a até 10 espaços e alvos ficam Cegos (Blinded) por 1 rodada."
+                  }
+                }
+              ]
+            },
+            {
+              title: "TELEPATIA",
+              iconKey: "telepathy",
+              powers: [
+                {
+                  name: "TELEPATHIC LINK",
+                  cost: 0,
+                  action: "Padrão / Concentração",
+                  range: "Mesma Dimensão",
+                  usesConcentration: true,
+                  desc: "Rank 1: Estabelece um elo mental silencioso bidirecional com outra mente conhecida na mesma dimensão (alvos que resistam exigem Lógica vs Defesa de Lógica). Serve de canal para outros poderes telepáticos."
+                },
+                {
+                  name: "TELEPATHIC BLAST",
+                  cost: 5,
+                  action: "Padrão",
+                  range: "Linha de Visão / Link",
+                  desc: "Rank 2: Dispara uma rajada psíquica direta contra a mente de um inimigo (Lógica vs Defesa de Lógica), drenando diretamente o FOCUS do alvo com o multiplicador de Brilliance 4.",
+                  attack: {
+                    attr: "logic",
+                    vsDefense: "Lógica",
+                    damageType: "focus",
+                    damageLabel: "Focus (Mental)",
+                    canBoostWithFocus: false,
+                    halfOnNormal: false,
+                    defaultMode: "normal",
+                    fantasticEffect: "Dano dobrado de Focus e alvo fica Atordoado (Stunned) por 1 rodada."
+                  }
+                }
+              ]
+            },
+            {
+              title: "PODER BÁSICO",
+              iconKey: "basic",
+              powers: [
+                {
+                  name: "BRILLIANCE 4",
+                  cost: 0,
+                  action: "Passiva",
+                  range: "Pessoal",
+                  desc: "Rank 4: Brilhantismo mental de nível 4 — adiciona +4 ao Multiplicador de Dano em ataques de Lógica (total ×8, potencializando Telecinese e Telepatia) e +4 em testes de Lógica Fora de Combate (total +10)."
+                }
+              ]
+            }
+          ],
+          concentrationOptions: [
+            "Concentração Geral",
+            "TELEKINETIC MANIPULATION",
+            "TELEKINETIC GRAB",
+            "TELEPATHIC LINK"
+          ]
+        }
+      };
+
+      /* ==========================================================================
+         2. MOTOR OFICIAL DE CÁLCULO DE DANO (MARVEL MULTIVERSE RPG — d616)
+         ========================================================================== */
+      function calculateDamage({
+        marvelDie,
+        rank,
+        multBonus = 0,
+        abilityScore = 0,
+        focusBoost = 0,
+        targetDR = 0,
+        halfOnNormal = false
+      }) {
+        const isFantastic = marvelDie === 1;
+        const dMValue = isFantastic ? 6 : marvelDie;
+
+        // Regra de não-empilhamento para bônus de multiplicador e DR
+        const bestMultBonus = Array.isArray(multBonus)
+          ? Math.max(0, ...multBonus.map((v) => Number(v) || 0))
+          : Math.max(0, Number(multBonus) || 0);
+        const bestTargetDR = Array.isArray(targetDR)
+          ? Math.max(0, ...targetDR.map((v) => Number(v) || 0))
+          : Math.max(0, Number(targetDR) || 0);
+
+        const safeRank = Math.max(1, Number(rank) || 1);
+        const attackMult = safeRank + bestMultBonus;
+        const effectiveMult = attackMult - bestTargetDR;
+
+        const safeFocusBoost = Math.max(0, Number(focusBoost) || 0);
+        const focusDamageBonus = Math.floor(safeFocusBoost / 2);
+        const damageBonus = (Number(abilityScore) || 0) + focusDamageBonus;
+
+        // Regra do Zero: se DR >= Multiplicador de ataque, bloqueio total (0 de dano)
+        if (effectiveMult <= 0) {
+          return {
+            isFantastic,
+            dMValue,
+            attackMult,
+            effectiveMult: 0,
+            targetDR: bestTargetDR,
+            damageBonus,
+            focusDamageBonus,
+            regularDamage: 0,
+            finalDamage: 0,
+            blockedByDR: true,
+            halfOnNormal,
+            formulaText: `DR (${bestTargetDR}) ≥ Mult. (${attackMult}) → 0 (Bloqueio Total)`
+          };
+        }
+
+        const regularDamage = dMValue * effectiveMult + damageBonus;
+        let finalDamage = regularDamage;
+        let formulaText = `(${dMValue} × ${effectiveMult}) + ${damageBonus} = ${regularDamage}`;
+
+        if (halfOnNormal) {
+          if (isFantastic) {
+            finalDamage = regularDamage;
+            formulaText = `(${dMValue} × ${effectiveMult}) + ${damageBonus} = ${finalDamage} (Cheio em Fantástico)`;
+          } else {
+            finalDamage = Math.floor(regularDamage / 2);
+            formulaText = `⌊[(${dMValue} × ${effectiveMult}) + ${damageBonus}] ÷ 2⌋ = ${finalDamage}`;
+          }
+        } else if (isFantastic) {
+          finalDamage = regularDamage * 2;
+          formulaText = `2 × [(${dMValue} × ${effectiveMult}) + ${damageBonus}] = ${finalDamage}`;
+        }
+
+        return {
+          isFantastic,
+          dMValue,
+          attackMult,
+          effectiveMult,
+          targetDR: bestTargetDR,
+          damageBonus,
+          focusDamageBonus,
+          regularDamage,
+          finalDamage,
+          blockedByDR: false,
+          halfOnNormal,
+          formulaText
+        };
+      }
+
+      function getCharAttackMult(charId, attrId) {
+        const def = CHARACTERS[charId];
+        const c = charStates[charId];
+        const bonus = (def.damageMultipliers && def.damageMultipliers[attrId]) || 0;
+        return {
+          rank: c.rank,
+          multBonus: bonus,
+          totalMult: c.rank + bonus
+        };
+      }
+
+      function formatBaseDamageFormula(charId, attrId, extraBonus = 0) {
+        const def = CHARACTERS[charId];
+        const attr = def.attributes.find((a) => a.id === attrId);
+        if (!attr) return "";
+        const { totalMult } = getCharAttackMult(charId, attrId);
+        const totalBonus = attr.ability + extraBonus;
+        return `(dM × ${totalMult}) + ${totalBonus}`;
+      }
+
+      function getCharConditions(charId) {
+        const c = charStates[charId];
+        const list = [];
+        if (c.saude <= -c.saudeMax) {
+          list.push({ id: "dead", label: "MORTO", type: "health" });
+        } else if (c.saude <= 0) {
+          list.push({ id: "unconscious", label: "INCONSCIENTE", type: "health" });
+        }
+
+        if (c.focus <= -c.focusMax) {
+          list.push({ id: "shattered", label: "ESTILHAÇADO", type: "focus" });
+        } else if (c.focus <= 0) {
+          list.push({ id: "demoralized", label: "DESMORALIZADO", type: "focus" });
+        }
+        return list;
+      }
+
+      /* ==========================================================================
+         3. ESTADO DA APLICAÇÃO & CONEXÃO EM TEMPO REAL (FIREBASE CLOUD SYNC)
+         ========================================================================== */
+      const cloud = {
+        app: null,
+        auth: null,
+        db: null,
+        user: null,
+        fs: null,
+        pathPrefix: ["mesas", MESA_ID],
+        ready: false,
+        presenceId: null,
+        heartbeatTimer: null,
+        presenceRefreshTimer: null,
+        initialLogsLoaded: false,
+        lastSeenLogId: null
+      };
+
+      function createInitialCharState(charId) {
+        const def = CHARACTERS[charId];
+        return {
+          rank: def.rank || 4,
+          saude: def.defaultVitals.saude,
+          saudeMax: def.defaultVitals.saudeMax,
+          focus: def.defaultVitals.focus,
+          focusMax: def.defaultVitals.focusMax,
+          karma: def.defaultVitals.karma,
+          prevSaude: def.defaultVitals.saude,
+          prevFocus: def.defaultVitals.focus,
+          concentrating: false,
+          concentrationPower: def.defaultConcPower,
+          concAttr: "vigilance",
+          concTN: 10,
+          rollHistory: [],
+          initialSynced: false
+        };
+      }
+
+      const charStates = {
+        loki: createInitialCharState("loki"),
+        ciclope: createInitialCharState("ciclope"),
+        wanda: createInitialCharState("wanda")
+      };
+
+      const state = {
+        sessionRole: null, // "player_loki" | "player_ciclope" | "player_wanda" | "gm"
+        sessionDisplayName: "",
+        selectedLoginRole: "player_loki",
+        activeCharId: "loki",
+        activeView: "login", // "login" | "menu" | "sheet" | "gm"
+        rollMode: "normal",
+
+        onlineUsers: [],
+        feedLogs: [],
+        feedFilter: "all",
+
+        gmRound: 1,
+        gmTurnIndex: 0,
+        gmInitiative: [
+          { id: "init_loki", name: "Loki Laufeyson", init: 16, hp: 90 },
+          { id: "init_ciclope", name: "Ciclope", init: 14, hp: 60 },
+          { id: "init_wanda", name: "Feiticeira Escarlate", init: 14, hp: 60 }
+        ],
+        gmNotes: "",
+        pinPlayerLoki: "LOKI",
+        pinPlayerCiclope: "CICLOPE",
+        pinPlayerWanda: "WANDA",
+        pinGM: "MESTRE2026",
+
+        toastTimer: null,
+        undoCallback: null,
+        notesSaveTimer: null,
+        activePopover: null,
+        pinnedPopover: false,
+        popoverHideTimer: null
+      };
+
+      function getActiveCharDef() {
+        return CHARACTERS[state.activeCharId] || CHARACTERS.loki;
+      }
+
+      function getActiveCharState() {
+        return charStates[state.activeCharId] || charStates.loki;
+      }
+
+      /* ==========================================================================
+         4. REFERÊNCIAS DO DOM
+         ========================================================================== */
+      const stageScaler = document.getElementById("stageScaler");
+      const loginStage = document.getElementById("loginStage");
+      const menuStage = document.getElementById("menuStage");
+      const sheetStage = document.getElementById("sheetStage");
+      const gmStage = document.getElementById("gmStage");
+      const mapStage = document.getElementById("mapStage");
+      const boardStage = document.getElementById("boardStage");
+      const openMapFab = document.getElementById("openMapFab");
+      const openMapFromMenuBtn = document.getElementById("openMapFromMenuBtn");
+      const gmOpenMapBtn = document.getElementById("gmOpenMapBtn");
+      const openBoardFab = document.getElementById("openBoardFab");
+      const openBoardFromMenuBtn = document.getElementById("openBoardFromMenuBtn");
+      const gmOpenBoardBtn = document.getElementById("gmOpenBoardBtn");
+      const mapOpenBoardBtn = document.getElementById("mapOpenBoardBtn");
+      const modalCard = document.querySelector("#modalBackdrop .modal-card");
+
+      const loginForm = document.getElementById("loginForm");
+      const loginNameInput = document.getElementById("loginNameInput");
+      const loginPinInput = document.getElementById("loginPinInput");
+      const loginErrorMsg = document.getElementById("loginErrorMsg");
+      const loginConnDot = document.getElementById("loginConnDot");
+      const loginConnText = document.getElementById("loginConnText");
+      const loginUserIdDisplay = document.getElementById("loginUserIdDisplay");
+
+      const menuEyebrow = document.getElementById("menuEyebrow");
+      const openGmFromMenuBtn = document.getElementById("openGmFromMenuBtn");
+      const menuLogoutBtn = document.getElementById("menuLogoutBtn");
+      const rosterGrid = document.getElementById("rosterGrid");
+
+      const sessionPill = document.getElementById("sessionPill");
+      const sessionDot = document.getElementById("sessionDot");
+      const sessionPillText = document.getElementById("sessionPillText");
+      const sessionPillLogoutBtn = document.getElementById("sessionPillLogoutBtn");
+      const backMenuBtn = document.getElementById("backMenuBtn");
+      const openGmFab = document.getElementById("openGmFab");
+
+      const portraitStage = document.getElementById("portraitStage");
+      const portraitSvgContainer = document.getElementById("portraitSvgContainer");
+      const portraitCustomImg = document.getElementById("portraitCustomImg");
+      const sheetFirstName = document.getElementById("sheetFirstName");
+      const sheetLastName = document.getElementById("sheetLastName");
+      const sheetRankPill = document.getElementById("sheetRankPill");
+      const sheetCondBar = document.getElementById("sheetCondBar");
+      const attrRowsContainer = document.getElementById("attrRowsContainer");
+      const powersContainer = document.getElementById("powersContainer");
+
+      const saudeBox = document.getElementById("saudeBox");
+      const focusBox = document.getElementById("focusBox");
+      const displaySaude = document.getElementById("displaySaude");
+      const displaySaudeMax = document.getElementById("displaySaudeMax");
+      const displayFocus = document.getElementById("displayFocus");
+      const displayFocusMax = document.getElementById("displayFocusMax");
+      const saudeLiquidFill = document.getElementById("saudeLiquidFill");
+      const saudeGhostFill = document.getElementById("saudeGhostFill");
+      const saudeBottomFill = document.getElementById("saudeBottomFill");
+      const focusLiquidFill = document.getElementById("focusLiquidFill");
+      const focusGhostFill = document.getElementById("focusGhostFill");
+      const focusBottomFill = document.getElementById("focusBottomFill");
+
+      const btnTracos = document.getElementById("btnTracos");
+      const btnRotulos = document.getElementById("btnRotulos");
+      const btnConcentracao = document.getElementById("btnConcentracao");
+      const concBtnLabel = document.getElementById("concBtnLabel");
+      const floatingCard = document.getElementById("floatingCard");
+      const fcEyebrow = document.getElementById("fcEyebrow");
+      const fcTitle = document.getElementById("fcTitle");
+      const fcPinBadge = document.getElementById("fcPinBadge");
+      const fcCloseBtn = document.getElementById("fcCloseBtn");
+      const fcBody = document.getElementById("fcBody");
+
+      // GM Screen DOM
+      const gmConnDot = document.getElementById("gmConnDot");
+      const gmConnText = document.getElementById("gmConnText");
+      const gmRoundNum = document.getElementById("gmRoundNum");
+      const gmRoundMinus = document.getElementById("gmRoundMinus");
+      const gmRoundPlus = document.getElementById("gmRoundPlus");
+      const gmNextTurnBtn = document.getElementById("gmNextTurnBtn");
+      const gmBackToMenuBtn = document.getElementById("gmBackToMenuBtn");
+      const gmLogoutBtn = document.getElementById("gmLogoutBtn");
+      const gmOnlineCountText = document.getElementById("gmOnlineCountText");
+      const gmOnlineList = document.getElementById("gmOnlineList");
+      const gmPartyList = document.getElementById("gmPartyList");
+      const gmFeedList = document.getElementById("gmFeedList");
+      const gmClearFeedBtn = document.getElementById("gmClearFeedBtn");
+      const gmSecretRollBtn = document.getElementById("gmSecretRollBtn");
+      const gmSecretRollResult = document.getElementById("gmSecretRollResult");
+      const gmInitNameInput = document.getElementById("gmInitNameInput");
+      const gmInitValInput = document.getElementById("gmInitValInput");
+      const gmInitHpInput = document.getElementById("gmInitHpInput");
+      const gmAddInitBtn = document.getElementById("gmAddInitBtn");
+      const gmInitList = document.getElementById("gmInitList");
+      const gmNotesTextarea = document.getElementById("gmNotesTextarea");
+      const gmPlayerPinInput = document.getElementById("gmPlayerPinInput");
+      const gmPinCiclopeInput = document.getElementById("gmPinCiclopeInput");
+      const gmPinWandaInput = document.getElementById("gmPinWandaInput");
+      const gmPinInput = document.getElementById("gmPinInput");
+      const gmSaveAccessBtn = document.getElementById("gmSaveAccessBtn");
+      const gmFullUserId = document.getElementById("gmFullUserId");
+
+      const modalBackdrop = document.getElementById("modalBackdrop");
+      const modalIconBox = document.getElementById("modalIconBox");
+      const modalCategory = document.getElementById("modalCategory");
+      const modalTitle = document.getElementById("modalTitle");
+      const modalBadges = document.getElementById("modalBadges");
+      const modalDesc = document.getElementById("modalDesc");
+      const modalCustomArea = document.getElementById("modalCustomArea");
+      const modalActions = document.getElementById("modalActions");
+      const modalCloseBtn = document.getElementById("modalCloseBtn");
+
+      const toastBox = document.getElementById("toastBox");
+      const toastText = document.getElementById("toastText");
+      const toastUndoBtn = document.getElementById("toastUndoBtn");
+
+      /* ==========================================================================
+         5. ESCALA PROPORCIONAL 16:9 & TOAST
+         ========================================================================== */
+      function updateStageScale() {
+        if (window.innerWidth <= 820) {
+          stageScaler.style.transform = "none";
+          stageScaler.style.width = "100%";
+          stageScaler.style.height = "auto";
+          return;
+        }
+        const availW = window.innerWidth - 28;
+        const availH = window.innerHeight - 28;
+        const scale = Math.min(availW / 1280, availH / 720, 1.25);
+        stageScaler.style.width = "1280px";
+        stageScaler.style.height = "720px";
+        stageScaler.style.transform = `scale(${scale})`;
+      }
+
+      function showToast(message, actionFn = null, actionLabel = "Desfazer") {
+        toastText.textContent = message;
+        state.undoCallback = actionFn;
+        toastUndoBtn.textContent = actionLabel;
+        toastUndoBtn.classList.toggle("view-hidden", !actionFn);
+        toastBox.classList.add("visible");
+
+        if (state.toastTimer) clearTimeout(state.toastTimer);
+        state.toastTimer = setTimeout(() => {
+          toastBox.classList.remove("visible");
+          state.undoCallback = null;
+        }, actionFn ? 5200 : 2800);
+      }
+
+      toastUndoBtn.addEventListener("click", () => {
+        if (typeof state.undoCallback === "function") {
+          const fn = state.undoCallback;
+          state.undoCallback = null;
+          fn();
+        }
+        toastBox.classList.remove("visible");
+      });
+
+      /* ==========================================================================
+         6. CARREGAMENTO AUTOMÁTICO DE FUNDO E RETRATOS DA PASTA (SEM EDIÇÃO)
+         ========================================================================== */
+      function testLocalImage(src) {
+        return new Promise((resolve) => {
+          const img = new Image();
+          img.onload = () => resolve(src);
+          img.onerror = () => resolve(null);
+          img.src = src;
+        });
+      }
+
+      async function findFirstLocalImage(list) {
+        for (const src of list) {
+          const ok = await testLocalImage(src);
+          if (ok) return ok;
+        }
+        return null;
+      }
+
+      function applyBackground(url) {
+        if (!url) {
+          sheetStage.style.backgroundImage = "";
+          sheetStage.classList.remove("has-custom-bg");
+          return;
+        }
+        sheetStage.style.backgroundImage = `url("${url}")`;
+        sheetStage.classList.add("has-custom-bg");
+      }
+
+      function applyResolvedPortraitToMenu(charId, url) {
+        const menuArt = document.querySelector(`[data-menu-art="${charId}"]`);
+        const menuImg = document.querySelector(`[data-menu-img="${charId}"]`);
+        if (!menuArt || !menuImg) return;
+        if (url) {
+          menuImg.src = url;
+          menuArt.classList.add("has-custom-portrait");
+        } else {
+          menuImg.removeAttribute("src");
+          menuArt.classList.remove("has-custom-portrait");
+        }
+      }
+
+      function applyResolvedAssetsForSheet(charId) {
+        if (resolvedAssets.sheetBg) {
+          applyBackground(resolvedAssets.sheetBg);
+        } else {
+          applyBackground(null);
+        }
+
+        const portraitUrl = resolvedAssets.portraits[charId];
+        if (portraitUrl) {
+          portraitCustomImg.src = portraitUrl;
+          portraitStage.classList.add("has-custom-portrait");
+        } else {
+          portraitCustomImg.removeAttribute("src");
+          portraitStage.classList.remove("has-custom-portrait");
+        }
+      }
+
+      async function autoLoadAssets() {
+        const [bgUrl, ...portraitResults] = await Promise.all([
+          findFirstLocalImage(AUTO_ASSETS.sheetBackground),
+          ...CHARACTER_IDS.map((charId) =>
+            findFirstLocalImage(AUTO_ASSETS.portraits[charId] || [])
+          )
+        ]);
+
+        resolvedAssets.sheetBg = bgUrl;
+        CHARACTER_IDS.forEach((charId, idx) => {
+          resolvedAssets.portraits[charId] = portraitResults[idx] || null;
+          applyResolvedPortraitToMenu(charId, resolvedAssets.portraits[charId]);
+        });
+
+        applyResolvedAssetsForSheet(state.activeCharId);
+      }
+
+      /* ==========================================================================
+         7. SINCRONIZAÇÃO EM TEMPO REAL & PRESENÇA ONLINE (FIREBASE FIRESTORE)
+         ========================================================================== */
+      function hasManualFirebaseConfig() {
+        return Boolean(
+          FIREBASE_CONFIG &&
+          typeof FIREBASE_CONFIG.apiKey === "string" &&
+          FIREBASE_CONFIG.apiKey.trim().length > 5 &&
+          typeof FIREBASE_CONFIG.projectId === "string" &&
+          FIREBASE_CONFIG.projectId.trim().length > 2
+        );
+      }
+
+      function updateConnectionUI(isOnline, uid, customStatus = "", detailText = "") {
+        loginConnDot.classList.toggle("local", !isOnline);
+        sessionDot.classList.toggle("local", !isOnline);
+        gmConnDot.classList.toggle("local", !isOnline);
+
+        if (customStatus) {
+          loginConnText.textContent = customStatus;
+        } else {
+          loginConnText.textContent = isOnline
+            ? `Online • Sincronização em Tempo Real (${MESA_ID})`
+            : "Modo Local (Offline) • Configure o FIREBASE_CONFIG para conectar online";
+        }
+
+        gmConnText.textContent = isOnline ? "ONLINE" : "OFFLINE";
+
+        const uidLabel = detailText
+          ? detailText
+          : uid
+            ? `ID da Sessão: ${uid}`
+            : "ID da Sessão: modo local (sem servidor configurado)";
+        loginUserIdDisplay.textContent = uidLabel;
+        gmFullUserId.textContent = uidLabel;
+      }
+
+      function getCloudDoc(...segments) {
+        return cloud.fs.doc(cloud.db, ...cloud.pathPrefix, ...segments);
+      }
+
+      function getCloudCollection(...segments) {
+        return cloud.fs.collection(cloud.db, ...cloud.pathPrefix, ...segments);
+      }
+
+      function describeCurrentLocation() {
+        if (state.activeView === "login") return "Tela de Login";
+        if (state.activeView === "menu") return "Menu";
+        if (state.activeView === "gm") return "Escudo do Mestre";
+        if (state.activeView === "map") return "Mesa Tática";
+        if (state.activeView === "board") {
+          const bName =
+            window.GrimorioBoard && typeof window.GrimorioBoard.getActiveBoardName === "function"
+              ? window.GrimorioBoard.getActiveBoardName()
+              : "Geral";
+          return `Mural: ${bName}`;
+        }
+        if (state.activeView === "sheet") {
+          const id = state.activeCharId;
+          return id === "wanda" ? "Ficha: Wanda" : `Ficha: ${getActiveCharDef().firstName}`;
+        }
+        return "No site";
+      }
+
+      function describeSessionRole() {
+        if (state.sessionRole === "gm") return "Mestre";
+        if (state.sessionRole === "player_loki") return "Loki";
+        if (state.sessionRole === "player_ciclope") return "Ciclope";
+        if (state.sessionRole === "player_wanda") return "Wanda";
+        return "Visitante";
+      }
+
+      function buildPresencePayload() {
+        const isLogged = Boolean(state.sessionRole);
+        return {
+          presenceId: cloud.presenceId || "local_session",
+          uid: cloud.user ? cloud.user.uid : "local",
+          displayName: isLogged ? state.sessionDisplayName : "Visitante",
+          role: state.sessionRole || "visitor",
+          roleLabel: describeSessionRole(),
+          location: describeCurrentLocation(),
+          lastSeen: Date.now()
+        };
+      }
+
+      async function pushPresenceToCloud() {
+        const payload = buildPresencePayload();
+        if (!cloud.ready || !cloud.user || !cloud.db || !cloud.fs || !cloud.presenceId) {
+          state.onlineUsers = [payload];
+          renderGmOnlineUsers();
+          return;
+        }
+        try {
+          const ref = getCloudDoc("online_users", cloud.presenceId);
+          await cloud.fs.setDoc(ref, payload, { merge: true });
+        } catch (err) {
+          console.error("Erro ao atualizar presença online:", err);
+        }
+      }
+
+      function removePresenceBestEffort() {
+        if (!cloud.ready || !cloud.user || !cloud.db || !cloud.fs || !cloud.presenceId) return;
+        try {
+          cloud.fs.deleteDoc(getCloudDoc("online_users", cloud.presenceId));
+        } catch (e) {}
+      }
+
+      function renderGmOnlineUsers() {
+        const now = Date.now();
+        const active = state.onlineUsers
+          .filter((u) => now - (u.lastSeen || 0) <= 90000)
+          .sort((a, b) => {
+            if (a.role === "gm" && b.role !== "gm") return -1;
+            if (b.role === "gm" && a.role !== "gm") return 1;
+            return (b.lastSeen || 0) - (a.lastSeen || 0);
+          });
+
+        gmOnlineCountText.textContent =
+          active.length === 1 ? "1 conectado" : `${active.length} conectados`;
+
+        gmOnlineList.innerHTML = "";
+        if (!active.length) {
+          gmOnlineList.innerHTML = `<div style="font-size: 11px; color: var(--text-muted);">Ninguém detectado no momento.</div>`;
+          return;
+        }
+
+        active.forEach((u) => {
+          const isSelf = u.presenceId && u.presenceId === cloud.presenceId;
+          const row = document.createElement("div");
+          row.className = "gm-online-row";
+          const roleSuffix =
+            u.role === "visitor" ? "" : ` (${u.roleLabel || ""})`;
+          row.innerHTML = `
+            <span class="gm-online-user" title="${u.displayName || "Visitante"}${roleSuffix}">
+              <span class="conn-dot" style="width: 6px; height: 6px;"></span>
+              <span>${u.displayName || "Visitante"}${roleSuffix}${isSelf ? " • você" : ""}</span>
+            </span>
+            <span class="gm-online-loc">${u.location || "No site"}</span>
+          `;
+          gmOnlineList.appendChild(row);
+        });
+      }
+
+      async function pushCharStateToCloud(charId) {
+        if (!cloud.ready || !cloud.user || !cloud.db || !cloud.fs) return;
+        const c = charStates[charId];
+        if (!c) return;
+        try {
+          const ref = getCloudDoc("characters", charId);
+          await cloud.fs.setDoc(
+            ref,
+            {
+              rank: c.rank,
+              saude: c.saude,
+              saudeMax: c.saudeMax,
+              focus: c.focus,
+              focusMax: c.focusMax,
+              karma: c.karma,
+              concentrating: c.concentrating,
+              concentrationPower: c.concentrationPower,
+              updatedBy: state.sessionDisplayName || cloud.user.uid,
+              updatedAt: Date.now()
+            },
+            { merge: true }
+          );
+        } catch (err) {
+          console.error("Erro ao sincronizar ficha:", err);
+        }
+      }
+
+      async function pushGmStateToCloud() {
+        if (!cloud.ready || !cloud.user || !cloud.db || !cloud.fs) return;
+        try {
+          const ref = getCloudDoc("gm_state", "table_main");
+          await cloud.fs.setDoc(
+            ref,
+            {
+              gmRound: state.gmRound,
+              gmTurnIndex: state.gmTurnIndex,
+              gmInitiativeJson: JSON.stringify(state.gmInitiative),
+              gmNotes: state.gmNotes,
+              pinPlayerLoki: state.pinPlayerLoki,
+              pinPlayerCiclope: state.pinPlayerCiclope,
+              pinPlayerWanda: state.pinPlayerWanda,
+              pinGM: state.pinGM,
+              updatedAt: Date.now()
+            },
+            { merge: true }
+          );
+        } catch (err) {
+          console.error("Erro ao sincronizar escudo do mestre:", err);
+        }
+      }
+
+      async function logSessionEvent(type, summary, details = "", explicitActor = null) {
+        const actorName =
+          explicitActor ||
+          (state.sessionRole === "gm" ? "Mestre" : getActiveCharDef().fullName);
+
+        const entry = {
+          id: `local_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+          type,
+          actor: actorName,
+          playerName: state.sessionDisplayName || (state.sessionRole === "gm" ? "Mestre" : "Jogador"),
+          summary,
+          details,
+          createdAt: Date.now()
+        };
+
+        if (!cloud.ready || !cloud.user || !cloud.db || !cloud.fs) {
+          state.feedLogs.unshift(entry);
+          if (state.feedLogs.length > 60) state.feedLogs.pop();
+          renderGmFeed();
+          return;
+        }
+
+        try {
+          const colRef = getCloudCollection("session_logs");
+          await cloud.fs.addDoc(colRef, {
+            type: entry.type,
+            actor: entry.actor,
+            playerName: entry.playerName,
+            summary: entry.summary,
+            details: entry.details,
+            createdAt: entry.createdAt
+          });
+        } catch (err) {
+          console.error("Erro ao enviar evento para o feed:", err);
+        }
+      }
+
+      async function initCloudSync() {
+        try {
+          let config = null;
+          if (hasManualFirebaseConfig()) {
+            if (window.location.protocol === "file:") {
+              updateConnectionUI(
+                false,
+                null,
+                "Arquivo local (file://) — acesse pelo link do Netlify ou GitHub Pages",
+                "O Firebase bloqueia login em arquivos abertos direto da pasta do PC. Abra pelo endereço https:// publicado."
+              );
+              return;
+            }
+            config = FIREBASE_CONFIG;
+            cloud.pathPrefix = ["mesas", MESA_ID];
+          } else if (typeof __firebase_config !== "undefined" && __firebase_config) {
+            config = typeof __firebase_config === "string"
+              ? JSON.parse(__firebase_config)
+              : __firebase_config;
+            const sandboxAppId = typeof __app_id !== "undefined" ? __app_id : "grimorio-rpg-mesa";
+            cloud.pathPrefix = ["artifacts", sandboxAppId, "public", "data"];
+          } else {
+            updateConnectionUI(false, null);
+            return;
+          }
+
+          const [appMod, authMod, fsMod] = await Promise.all([
+            import("https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js"),
+            import("https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js"),
+            import("https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js")
+          ]);
+
+          cloud.app = appMod.initializeApp(config);
+          cloud.auth = authMod.getAuth(cloud.app);
+          cloud.db = fsMod.getFirestore(cloud.app);
+          cloud.fs = fsMod;
+
+          let cred;
+          if (!hasManualFirebaseConfig() && typeof __initial_auth_token !== "undefined" && __initial_auth_token) {
+            cred = await authMod.signInWithCustomToken(cloud.auth, __initial_auth_token);
+          } else {
+            cred = await authMod.signInAnonymously(cloud.auth);
+          }
+
+          cloud.user = cred.user;
+          cloud.presenceId = `${cloud.user.uid}_${Math.random().toString(36).slice(2, 6)}`;
+          cloud.ready = true;
+          updateConnectionUI(true, cloud.user.uid);
+          emitCoreEvent("cloud-ready");
+
+          // Presença online: registra agora, renova a cada 25s e limpa ao fechar a aba
+          pushPresenceToCloud();
+          if (cloud.heartbeatTimer) clearInterval(cloud.heartbeatTimer);
+          cloud.heartbeatTimer = setInterval(pushPresenceToCloud, 25000);
+
+          if (cloud.presenceRefreshTimer) clearInterval(cloud.presenceRefreshTimer);
+          cloud.presenceRefreshTimer = setInterval(renderGmOnlineUsers, 15000);
+
+          window.addEventListener("pagehide", removePresenceBestEffort);
+          window.addEventListener("beforeunload", removePresenceBestEffort);
+          document.addEventListener("visibilitychange", () => {
+            if (document.visibilityState === "visible") pushPresenceToCloud();
+          });
+
+          // Listener 0: Usuários online no site em tempo real
+          const onlineRef = getCloudCollection("online_users");
+          fsMod.onSnapshot(
+            onlineRef,
+            (snap) => {
+              const now = Date.now();
+              const users = [];
+              snap.forEach((docSnap) => {
+                const data = { presenceId: docSnap.id, ...docSnap.data() };
+                if (state.sessionRole === "gm" && now - (data.lastSeen || 0) > 600000) {
+                  fsMod.deleteDoc(getCloudDoc("online_users", docSnap.id)).catch(() => {});
+                  return;
+                }
+                users.push(data);
+              });
+              state.onlineUsers = users;
+              renderGmOnlineUsers();
+            },
+            (err) => {
+              console.error("Erro no listener de presença online:", err);
+            }
+          );
+
+          // Listener 1: Fichas dos personagens em tempo real (Loki, Ciclope e Wanda)
+          CHARACTER_IDS.forEach((charId) => {
+            const charRef = getCloudDoc("characters", charId);
+            fsMod.onSnapshot(
+              charRef,
+              (snap) => {
+                const c = charStates[charId];
+                if (!snap.exists()) {
+                  c.initialSynced = true;
+                  return;
+                }
+                const data = snap.data();
+                const oldSaude = c.saude;
+                if (typeof data.rank === "number") c.rank = Math.max(1, Math.min(6, Math.round(data.rank)));
+                if (typeof data.saudeMax === "number") c.saudeMax = Math.max(1, data.saudeMax);
+                if (typeof data.focusMax === "number") c.focusMax = Math.max(1, data.focusMax);
+                if (typeof data.saude === "number") c.saude = Math.max(-c.saudeMax, data.saude);
+                if (typeof data.focus === "number") c.focus = Math.max(-c.focusMax, data.focus);
+                if (typeof data.karma === "number") c.karma = Math.max(0, data.karma);
+                if (typeof data.concentrating === "boolean") c.concentrating = data.concentrating;
+                if (typeof data.concentrationPower === "string") c.concentrationPower = data.concentrationPower;
+
+                const isRemoteDamage =
+                  c.initialSynced &&
+                  c.saude < oldSaude &&
+                  charId === state.activeCharId &&
+                  state.activeView === "sheet" &&
+                  c.concentrating &&
+                  c.saude > 0;
+
+                if (!c.initialSynced) {
+                  c.prevSaude = c.saude;
+                  c.prevFocus = c.focus;
+                  c.initialSynced = true;
+                }
+
+                syncCharUI(charId, false);
+
+                if (isRemoteDamage) {
+                  const dmg = oldSaude - c.saude;
+                  const suggestedTN = Math.max(10, Math.ceil(dmg / 2));
+                  showToast(
+                    `Dano recebido (−${dmg}) em Concentração! Realizar teste (NA ${suggestedTN})?`,
+                    () => {
+                      c.concTN = suggestedTN;
+                      openConcentrationModal();
+                    },
+                    "Testar Agora"
+                  );
+                }
+              },
+              (err) => {
+                console.error(`Erro no listener da ficha (${charId}):`, err);
+                if (err && err.code === "permission-denied") {
+                  updateConnectionUI(
+                    false,
+                    cloud.user ? cloud.user.uid : null,
+                    "Erro de permissão nas Regras do Firestore",
+                    "Publique as Regras do Firestore liberando /mesas/{mesaId}/{document=**} para request.auth != null."
+                  );
+                }
+              }
+            );
+          });
+
+          // Listener 2: Feed de ações ao vivo (ordena em memória para não exigir índices compostos)
+          const logsRef = getCloudCollection("session_logs");
+          fsMod.onSnapshot(
+            logsRef,
+            (snap) => {
+              const list = [];
+              snap.forEach((docSnap) => {
+                list.push({ id: docSnap.id, ...docSnap.data() });
+              });
+              list.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+              state.feedLogs = list.slice(0, 60);
+              renderGmFeed();
+
+              const newest = state.feedLogs[0];
+              if (
+                cloud.initialLogsLoaded &&
+                newest &&
+                newest.id !== cloud.lastSeenLogId &&
+                state.sessionRole === "gm" &&
+                newest.actor !== "Mestre"
+              ) {
+                showToast(`${newest.actor}: ${newest.summary}`);
+              }
+              cloud.lastSeenLogId = newest ? newest.id : null;
+              cloud.initialLogsLoaded = true;
+            },
+            (err) => {
+              console.error("Erro no listener do feed:", err);
+            }
+          );
+
+          // Listener 3: Estado do Escudo do Mestre (Iniciativa, Notas e Chaves)
+          const gmRef = getCloudDoc("gm_state", "table_main");
+          fsMod.onSnapshot(
+            gmRef,
+            (snap) => {
+              if (!snap.exists()) return;
+              const data = snap.data();
+              if (typeof data.gmRound === "number") state.gmRound = Math.max(1, data.gmRound);
+              if (typeof data.gmTurnIndex === "number") state.gmTurnIndex = Math.max(0, data.gmTurnIndex);
+              if (typeof data.gmInitiativeJson === "string") {
+                try {
+                  const parsed = JSON.parse(data.gmInitiativeJson);
+                  if (Array.isArray(parsed)) state.gmInitiative = parsed;
+                } catch (e) {}
+              }
+              if (typeof data.gmNotes === "string" && document.activeElement !== gmNotesTextarea) {
+                state.gmNotes = data.gmNotes;
+                gmNotesTextarea.value = data.gmNotes;
+              }
+              if (typeof data.pinPlayerLoki === "string" && data.pinPlayerLoki.trim()) {
+                state.pinPlayerLoki = data.pinPlayerLoki.trim();
+                if (document.activeElement !== gmPlayerPinInput) gmPlayerPinInput.value = state.pinPlayerLoki;
+              }
+              if (typeof data.pinPlayerCiclope === "string" && data.pinPlayerCiclope.trim()) {
+                state.pinPlayerCiclope = data.pinPlayerCiclope.trim();
+                if (document.activeElement !== gmPinCiclopeInput) gmPinCiclopeInput.value = state.pinPlayerCiclope;
+              }
+              if (typeof data.pinPlayerWanda === "string" && data.pinPlayerWanda.trim()) {
+                state.pinPlayerWanda = data.pinPlayerWanda.trim();
+                if (document.activeElement !== gmPinWandaInput) gmPinWandaInput.value = state.pinPlayerWanda;
+              }
+              if (typeof data.pinGM === "string" && data.pinGM.trim()) {
+                state.pinGM = data.pinGM.trim();
+                if (document.activeElement !== gmPinInput) gmPinInput.value = state.pinGM;
+              }
+              renderGmInitiative();
+            },
+            (err) => {
+              console.error("Erro no listener do escudo do mestre:", err);
+            }
+          );
+        } catch (err) {
+          console.error("Falha ao inicializar nuvem, mantendo modo local:", err);
+          const code = (err && err.code) || "";
+          const msg = (err && err.message) || String(err || "erro desconhecido");
+          let statusMsg = "Erro ao conectar ao Firebase";
+
+          if (code === "auth/operation-not-supported-in-this-environment") {
+            statusMsg = "Abra pelo link HTTPS (Netlify/GitHub) — não conecta via arquivo local";
+          } else if (
+            code === "auth/operation-not-allowed" ||
+            code === "auth/admin-restricted-operation" ||
+            code === "auth/configuration-not-found"
+          ) {
+            statusMsg = "Ative o Login Anônimo no Firebase (Authentication → Método de login → Anônimo)";
+          } else if (code === "auth/unauthorized-domain") {
+            statusMsg = "Adicione o domínio do site em Firebase → Authentication → Domínios autorizados";
+          } else if (code === "auth/invalid-api-key") {
+            statusMsg = "apiKey inválida em FIREBASE_CONFIG — revise os 6 campos copiados";
+          } else if (code === "auth/network-request-failed") {
+            statusMsg = "Falha de rede ao falar com o Firebase (verifique internet ou bloqueador de anúncios)";
+          }
+
+          updateConnectionUI(false, null, statusMsg, `Detalhe técnico: ${code || msg}`);
+        }
+      }
+
+      /* ==========================================================================
+         8. RENDERIZAÇÃO DO MENU PRINCIPAL & MONITOR DO ESCUDO DO MESTRE
+         ========================================================================== */
+      function buildMenuRoster() {
+        rosterGrid.innerHTML = "";
+
+        CHARACTER_IDS.forEach((charId) => {
+          const def = CHARACTERS[charId];
+          const card = document.createElement("article");
+          card.className = "roster-card available";
+          card.dataset.charId = charId;
+          card.setAttribute("role", "button");
+          card.setAttribute("tabindex", "0");
+          card.setAttribute("aria-label", `Acessar ficha interativa de ${def.fullName}`);
+
+          card.innerHTML = `
+            <div class="roster-card-art" data-menu-art="${charId}">
+              <div class="roster-status-stack" data-menu-status-stack="${charId}">
+                <span class="roster-conc-pill view-hidden" data-menu-conc="${charId}">✦ CONCENTRADO</span>
+              </div>
+              <span class="roster-card-badge" data-menu-rank="${charId}">RANK ${def.rank}</span>
+              <div class="roster-portrait-svg">${getPortraitSvg(charId, "menu-" + charId)}</div>
+              <img class="roster-portrait-img" data-menu-img="${charId}" alt="${def.fullName}" />
+            </div>
+            <div class="roster-card-info">
+              <div>
+                <h2 class="roster-char-name">${def.firstName}</h2>
+                <div class="roster-char-sub">${def.menuSub}</div>
+              </div>
+              <div class="roster-mini-vitals">
+                <div class="roster-mini-stat">
+                  <div class="roster-mini-label">
+                    <span>SAÚDE</span>
+                    <strong data-menu-hp-text="${charId}">${def.defaultVitals.saude}/${def.defaultVitals.saudeMax}</strong>
+                  </div>
+                  <div class="roster-mini-track">
+                    <div class="roster-mini-fill" data-menu-hp-bar="${charId}" style="width: 100%;"></div>
+                  </div>
+                </div>
+                <div class="roster-mini-stat">
+                  <div class="roster-mini-label">
+                    <span>FOCUS</span>
+                    <strong data-menu-fp-text="${charId}">${def.defaultVitals.focus}/${def.defaultVitals.focusMax}</strong>
+                  </div>
+                  <div class="roster-mini-track">
+                    <div class="roster-mini-fill focus-fill" data-menu-fp-bar="${charId}" style="width: 100%;"></div>
+                  </div>
+                </div>
+              </div>
+              <div class="roster-cta">
+                <span>ACESSAR FICHA</span>
+                <span aria-hidden="true">✦</span>
+              </div>
+            </div>
+          `;
+
+          const openCharacter = () => {
+            if (card.classList.contains("restricted")) {
+              card.classList.remove("shake");
+              void card.offsetWidth;
+              card.classList.add("shake");
+              showToast("Acesso restrito: você só pode abrir a sua própria ficha.");
+              return;
+            }
+            openCharacterSheet(charId);
+          };
+
+          card.addEventListener("click", openCharacter);
+          card.addEventListener("keydown", (e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              openCharacter();
+            }
+          });
+
+          rosterGrid.appendChild(card);
+        });
+
+        [4, 5].forEach((slotNum) => {
+          const locked = document.createElement("article");
+          locked.className = "roster-card locked";
+          locked.dataset.lockedSlot = String(slotNum);
+          locked.setAttribute("role", "button");
+          locked.setAttribute("tabindex", "0");
+          locked.setAttribute("aria-label", `Ficha em breve — Slot 0${slotNum}`);
+          locked.innerHTML = `
+            <div class="locked-art-area">
+              <div class="locked-emblem" aria-hidden="true">${ICONS.lock}</div>
+              <span class="locked-slot-code">SLOT 0${slotNum} • SELADO</span>
+            </div>
+            <div class="locked-info">
+              <div class="locked-title">EM BREVE</div>
+              <div class="locked-desc">Personagem em preparação</div>
+            </div>
+          `;
+          const triggerLocked = () => {
+            locked.classList.remove("shake");
+            void locked.offsetWidth;
+            locked.classList.add("shake");
+            showToast("Ficha ainda bloqueada — aguardando criação pelo Mestre.");
+          };
+          locked.addEventListener("click", triggerLocked);
+          locked.addEventListener("keydown", (e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              triggerLocked();
+            }
+          });
+          rosterGrid.appendChild(locked);
+        });
+      }
+
+      function buildGmPartyCards() {
+        gmPartyList.innerHTML = "";
+
+        CHARACTER_IDS.forEach((charId) => {
+          const def = CHARACTERS[charId];
+          const card = document.createElement("div");
+          card.className = "gm-char-card";
+          card.dataset.gmChar = charId;
+
+          card.innerHTML = `
+            <div class="gm-char-top">
+              <div>
+                <div class="gm-char-name">${def.gmTitle || def.firstName}</div>
+                <div style="font-size: 10.5px; color: var(--text-muted);">${def.shortStats}</div>
+              </div>
+              <button type="button" class="small-btn" data-gm-open="${charId}">Abrir Ficha</button>
+            </div>
+
+            <div class="gm-cond-badges" data-gm-conds="${charId}"></div>
+
+            <div class="gm-stat-row">
+              <span>RANK (MULT. BASE)</span>
+              <div style="display: flex; align-items: center; gap: 6px;">
+                <button type="button" class="gm-mini-btn" data-gm-rank="${charId}" data-delta="-1" style="width: 24px;">−</button>
+                <strong data-gm-rank-val="${charId}">${def.rank}</strong>
+                <button type="button" class="gm-mini-btn" data-gm-rank="${charId}" data-delta="1" style="width: 24px;">+</button>
+              </div>
+            </div>
+
+            <div class="gm-stat-control">
+              <div class="gm-stat-row">
+                <span>SAÚDE</span>
+                <strong data-gm-hp-text="${charId}">${def.defaultVitals.saude} / ${def.defaultVitals.saudeMax}</strong>
+              </div>
+              <div class="roster-mini-track" style="height: 6px;">
+                <div class="roster-mini-fill" data-gm-hp-bar="${charId}" style="width: 100%;"></div>
+              </div>
+              <div class="gm-mini-btns">
+                <button type="button" class="gm-mini-btn" data-gm-vital="saude" data-char="${charId}" data-delta="-10">−10</button>
+                <button type="button" class="gm-mini-btn" data-gm-vital="saude" data-char="${charId}" data-delta="-5">−5</button>
+                <button type="button" class="gm-mini-btn" data-gm-vital="saude" data-char="${charId}" data-delta="5">+5</button>
+                <button type="button" class="gm-mini-btn" data-gm-vital="saude" data-char="${charId}" data-delta="10">+10</button>
+              </div>
+            </div>
+
+            <div class="gm-stat-control">
+              <div class="gm-stat-row">
+                <span>FOCUS</span>
+                <strong data-gm-fp-text="${charId}">${def.defaultVitals.focus} / ${def.defaultVitals.focusMax}</strong>
+              </div>
+              <div class="roster-mini-track" style="height: 6px;">
+                <div class="roster-mini-fill focus-fill" data-gm-fp-bar="${charId}" style="width: 100%;"></div>
+              </div>
+              <div class="gm-mini-btns">
+                <button type="button" class="gm-mini-btn" data-gm-vital="focus" data-char="${charId}" data-delta="-10">−10</button>
+                <button type="button" class="gm-mini-btn" data-gm-vital="focus" data-char="${charId}" data-delta="-5">−5</button>
+                <button type="button" class="gm-mini-btn" data-gm-vital="focus" data-char="${charId}" data-delta="5">+5</button>
+                <button type="button" class="gm-mini-btn" data-gm-vital="focus" data-char="${charId}" data-delta="10">+10</button>
+              </div>
+            </div>
+
+            <div class="gm-stat-row" style="padding-top: 2px;">
+              <span>KARMA DO PERSONAGEM</span>
+              <div style="display: flex; align-items: center; gap: 6px;">
+                <button type="button" class="gm-mini-btn" data-gm-karma="${charId}" data-delta="-1" style="width: 24px;">−</button>
+                <strong data-gm-karma-val="${charId}">${def.defaultVitals.karma}</strong>
+                <button type="button" class="gm-mini-btn" data-gm-karma="${charId}" data-delta="1" style="width: 24px;">+</button>
+              </div>
+            </div>
+
+            <div class="gm-conc-status" data-gm-conc-box="${charId}">
+              <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px;">
+                <strong data-gm-conc-badge="${charId}">Concentração: Inativa</strong>
+                <button type="button" class="small-btn view-hidden" data-gm-break-conc="${charId}" style="padding: 3px 7px; font-size: 10px;">Encerrar</button>
+              </div>
+              <span data-gm-conc-power="${charId}" style="font-size: 11px; color: var(--text-muted);">Nenhum efeito contínuo ativo.</span>
+            </div>
+          `;
+
+          gmPartyList.appendChild(card);
+        });
+
+        [4, 5].forEach((slotNum) => {
+          const ph = document.createElement("div");
+          ph.className = "gm-slot-placeholder";
+          ph.innerHTML = `<span>Slot 0${slotNum}</span><span>Aguardando personagem</span>`;
+          gmPartyList.appendChild(ph);
+        });
+
+        gmPartyList.querySelectorAll("[data-gm-open]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            openCharacterSheet(btn.dataset.gmOpen);
+          });
+        });
+
+        gmPartyList.querySelectorAll("[data-gm-rank]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const charId = btn.dataset.gmRank;
+            const delta = parseInt(btn.dataset.delta, 10) || 0;
+            const c = charStates[charId];
+            const def = CHARACTERS[charId];
+            const nextRank = Math.max(1, Math.min(6, c.rank + delta));
+            if (nextRank === c.rank) return;
+            c.rank = nextRank;
+            syncCharUI(charId, true);
+            logSessionEvent(
+              "system",
+              `Rank de ${def.fullName} ajustado para ${c.rank}`,
+              `Multiplicador base de dano atualizado para ×${c.rank}.`,
+              "Mestre"
+            );
+          });
+        });
+
+        gmPartyList.querySelectorAll("[data-gm-vital]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const charId = btn.dataset.char;
+            const type = btn.dataset.gmVital;
+            const delta = parseInt(btn.dataset.delta, 10) || 0;
+            const c = charStates[charId];
+            const def = CHARACTERS[charId];
+            const minBound = type === "saude" ? -c.saudeMax : -c.focusMax;
+            const old = c[type];
+            c[type] = Math.max(minBound, c[type] + delta);
+            const label = type === "saude" ? "SAÚDE" : "FOCUS";
+            logSessionEvent(
+              "vital",
+              `Mestre alterou ${label} de ${def.fullName}: ${old} → ${c[type]} (${delta > 0 ? "+" : ""}${delta})`,
+              "Ajuste pelo Escudo do Mestre",
+              "Mestre"
+            );
+            syncCharUI(charId, true);
+          });
+        });
+
+        gmPartyList.querySelectorAll("[data-gm-karma]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const charId = btn.dataset.gmKarma;
+            const delta = parseInt(btn.dataset.delta, 10) || 0;
+            const c = charStates[charId];
+            const def = CHARACTERS[charId];
+            c.karma = Math.max(0, c.karma + delta);
+            syncCharUI(charId, true);
+            logSessionEvent(
+              "vital",
+              delta > 0
+                ? `${def.fullName} recebeu +1 Karma (Total: ${c.karma})`
+                : `Karma de ${def.fullName} ajustado para ${c.karma}`,
+              "Alterado pelo Mestre",
+              "Mestre"
+            );
+          });
+        });
+
+        gmPartyList.querySelectorAll("[data-gm-break-conc]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const charId = btn.dataset.gmBreakConc;
+            const c = charStates[charId];
+            const def = CHARACTERS[charId];
+            const oldPower = c.concentrationPower;
+            c.concentrating = false;
+            syncCharUI(charId, true);
+            logSessionEvent(
+              "concentration",
+              `Mestre encerrou a Concentração de ${def.fullName} (${oldPower})`,
+              "Encerrado pelo Escudo do Mestre",
+              "Mestre"
+            );
+            showToast(`Concentração de ${def.fullName} encerrada.`);
+          });
+        });
+      }
+
+      /* ==========================================================================
+         9. MEDIDORES VIVOS DE SAÚDE/FOCUS + CONDIÇÕES + CONCENTRAÇÃO + SYNC UI
+         ========================================================================== */
+      function applyVitalGauge(boxEl, liquidEl, ghostEl, bottomEl, current, max, prevVal) {
+        const safeMax = Math.max(1, max);
+        const pct = Math.max(0, Math.min(100, (current / safeMax) * 100));
+
+        liquidEl.style.height = `${pct}%`;
+        ghostEl.style.height = `${pct}%`;
+        bottomEl.style.width = `${pct}%`;
+
+        boxEl.classList.remove("state-healthy", "state-critical", "state-empty");
+        if (current <= 0) {
+          boxEl.classList.add("state-empty");
+        } else if (pct <= 25) {
+          boxEl.classList.add("state-critical");
+        } else {
+          boxEl.classList.add("state-healthy");
+        }
+
+        if (typeof prevVal === "number" && prevVal !== current) {
+          const cls = current < prevVal ? "flash-down" : "flash-up";
+          boxEl.classList.remove("flash-down", "flash-up");
+          void boxEl.offsetWidth;
+          boxEl.classList.add(cls);
+        }
+
+        return pct;
+      }
+
+      function syncCharUI(charId, shouldPush = true) {
+        const c = charStates[charId];
+        const def = CHARACTERS[charId];
+        if (!c || !def) return;
+
+        const prevSaude = c.prevSaude;
+        const prevFocus = c.prevFocus;
+        const tookDamage = c.saude < prevSaude;
+        const damageAmt = Math.max(0, prevSaude - c.saude);
+
+        // Regra d616: Saúde <= 0 ou Focus <= 0 encerra qualquer Concentração imediatamente
+        let autoBrokeConcReason = null;
+        if ((c.saude <= 0 || c.focus <= 0) && c.concentrating) {
+          c.concentrating = false;
+          autoBrokeConcReason = c.saude <= 0 ? "Inconsciente (Saúde ≤ 0)" : "Desmoralizado (Focus ≤ 0)";
+        }
+
+        if (shouldPush) {
+          if (prevSaude > 0 && c.saude <= 0) {
+            logSessionEvent(
+              "vital",
+              `${def.fullName} ficou ${c.saude <= -c.saudeMax ? "MORTO" : "INCONSCIENTE"} (Saúde: ${c.saude})`,
+              c.saude <= -c.saudeMax
+                ? "Saúde atingiu −Saúde Máxima."
+                : "Defesa à distância cai para 10; ataques corpo a corpo acertam automaticamente.",
+              def.fullName
+            );
+          } else if (prevSaude > -c.saudeMax && c.saude <= -c.saudeMax) {
+            logSessionEvent("vital", `${def.fullName} foi MORTO (Saúde: ${c.saude})`, "Saúde atingiu −Saúde Máxima.", def.fullName);
+          }
+
+          if (prevFocus > 0 && c.focus <= 0) {
+            logSessionEvent(
+              "vital",
+              `${def.fullName} ficou ${c.focus <= -c.focusMax ? "ESTILHAÇADO" : "DESMORALIZADO"} (Focus: ${c.focus})`,
+              c.focus <= -c.focusMax
+                ? "Focus atingiu −Focus Máximo (paralisado por estresse/pânico)."
+                : "Sofre Trouble em todas as ações até recuperar Focus.",
+              def.fullName
+            );
+          } else if (prevFocus > -c.focusMax && c.focus <= -c.focusMax) {
+            logSessionEvent("vital", `${def.fullName} ficou ESTILHAÇADO (Focus: ${c.focus})`, "Focus atingiu −Focus Máximo.", def.fullName);
+          }
+
+          if (autoBrokeConcReason) {
+            logSessionEvent(
+              "concentration",
+              `Concentração de ${def.fullName} encerrada automaticamente (${c.concentrationPower})`,
+              `Motivo: ${autoBrokeConcReason}.`,
+              def.fullName
+            );
+            showToast(`Concentração encerrada automaticamente: ${autoBrokeConcReason}!`);
+          }
+        }
+
+        const conditions = getCharConditions(charId);
+        const hpPct = Math.max(0, Math.min(100, (c.saude / Math.max(1, c.saudeMax)) * 100));
+        const fpPct = Math.max(0, Math.min(100, (c.focus / Math.max(1, c.focusMax)) * 100));
+
+        // Atualiza card do Menu Principal
+        const mHpText = document.querySelector(`[data-menu-hp-text="${charId}"]`);
+        const mHpBar = document.querySelector(`[data-menu-hp-bar="${charId}"]`);
+        const mFpText = document.querySelector(`[data-menu-fp-text="${charId}"]`);
+        const mFpBar = document.querySelector(`[data-menu-fp-bar="${charId}"]`);
+        const mRank = document.querySelector(`[data-menu-rank="${charId}"]`);
+        const mStack = document.querySelector(`[data-menu-status-stack="${charId}"]`);
+
+        if (mHpText) mHpText.textContent = `${c.saude}/${c.saudeMax}`;
+        if (mHpBar) mHpBar.style.width = `${hpPct}%`;
+        if (mFpText) mFpText.textContent = `${c.focus}/${c.focusMax}`;
+        if (mFpBar) mFpBar.style.width = `${fpPct}%`;
+        if (mRank) mRank.textContent = `RANK ${c.rank}`;
+        if (mStack) {
+          mStack.innerHTML = "";
+          if (c.concentrating) {
+            mStack.innerHTML += `<span class="roster-conc-pill">✦ CONCENTRADO</span>`;
+          }
+          conditions.forEach((cond) => {
+            mStack.innerHTML += `<span class="status-cond-pill is-alert">⚠ ${cond.label}</span>`;
+          });
+        }
+
+        // Atualiza card do Escudo do Mestre
+        const gHpText = document.querySelector(`[data-gm-hp-text="${charId}"]`);
+        const gHpBar = document.querySelector(`[data-gm-hp-bar="${charId}"]`);
+        const gFpText = document.querySelector(`[data-gm-fp-text="${charId}"]`);
+        const gFpBar = document.querySelector(`[data-gm-fp-bar="${charId}"]`);
+        const gKarma = document.querySelector(`[data-gm-karma-val="${charId}"]`);
+        const gRank = document.querySelector(`[data-gm-rank-val="${charId}"]`);
+        const gConds = document.querySelector(`[data-gm-conds="${charId}"]`);
+        const gConcBox = document.querySelector(`[data-gm-conc-box="${charId}"]`);
+        const gConcBadge = document.querySelector(`[data-gm-conc-badge="${charId}"]`);
+        const gConcPower = document.querySelector(`[data-gm-conc-power="${charId}"]`);
+        const gBreakBtn = document.querySelector(`[data-gm-break-conc="${charId}"]`);
+
+        if (gHpText) gHpText.textContent = `${c.saude} / ${c.saudeMax}`;
+        if (gHpBar) gHpBar.style.width = `${hpPct}%`;
+        if (gFpText) gFpText.textContent = `${c.focus} / ${c.focusMax}`;
+        if (gFpBar) gFpBar.style.width = `${fpPct}%`;
+        if (gKarma) gKarma.textContent = c.karma;
+        if (gRank) gRank.textContent = c.rank;
+        if (gConds) {
+          gConds.innerHTML = "";
+          if (c.concentrating) {
+            gConds.innerHTML += `<span class="status-cond-pill">✦ CONCENTRADO</span>`;
+          }
+          conditions.forEach((cond) => {
+            gConds.innerHTML += `<span class="status-cond-pill is-alert">⚠ ${cond.label}</span>`;
+          });
+          gConds.style.display = gConds.innerHTML ? "flex" : "none";
+        }
+        if (gConcBox) gConcBox.classList.toggle("active", c.concentrating);
+        if (gConcBadge) {
+          gConcBadge.textContent = c.concentrating
+            ? "✦ Concentração: ATIVA"
+            : "Concentração: Inativa";
+        }
+        if (gConcPower) {
+          gConcPower.textContent = c.concentrating
+            ? `Mantendo: ${c.concentrationPower}`
+            : "Nenhum efeito contínuo ativo.";
+        }
+        if (gBreakBtn) gBreakBtn.classList.toggle("view-hidden", !c.concentrating);
+
+        // Atualiza ficha aberta se for o personagem ativo
+        if (charId === state.activeCharId) {
+          sheetRankPill.textContent = `RANK ${c.rank}`;
+          displaySaude.textContent = c.saude;
+          displaySaudeMax.textContent = `/ ${c.saudeMax}`;
+          displayFocus.textContent = c.focus;
+          displayFocusMax.textContent = `/ ${c.focusMax}`;
+
+          applyVitalGauge(
+            saudeBox,
+            saudeLiquidFill,
+            saudeGhostFill,
+            saudeBottomFill,
+            c.saude,
+            c.saudeMax,
+            prevSaude
+          );
+          applyVitalGauge(
+            focusBox,
+            focusLiquidFill,
+            focusGhostFill,
+            focusBottomFill,
+            c.focus,
+            c.focusMax,
+            prevFocus
+          );
+
+          btnConcentracao.classList.toggle("is-active", c.concentrating);
+          concBtnLabel.innerHTML = c.concentrating
+            ? `CONCENTRADO`
+            : `CONCENTRA<span class="cedilha-fix">Ç</span>ÃO`;
+          btnConcentracao.title = c.concentrating
+            ? `Mantendo Concentração em ${c.concentrationPower} — Clique para testar ou encerrar`
+            : "Ativar Concentração ou realizar teste de manutenção";
+
+          sheetCondBar.innerHTML = conditions
+            .map((cond) => `<span class="status-cond-pill is-alert">⚠ ${cond.label}</span>`)
+            .join("");
+        }
+
+        c.prevSaude = c.saude;
+        c.prevFocus = c.focus;
+
+        if (shouldPush) {
+          pushCharStateToCloud(charId);
+        }
+
+        emitCoreEvent("char-sync", { charId });
+
+        if (
+          shouldPush &&
+          tookDamage &&
+          !autoBrokeConcReason &&
+          c.concentrating &&
+          charId === state.activeCharId &&
+          state.activeView === "sheet"
+        ) {
+          const suggestedTN = Math.max(10, Math.ceil(damageAmt / 2));
+          showToast(
+            `Dano sofrido (−${damageAmt}) em Concentração! Realizar teste (NA ${suggestedTN})?`,
+            () => {
+              c.concTN = suggestedTN;
+              openConcentrationModal();
+            },
+            "Testar Agora"
+          );
+        }
+      }
+
+      function updateMenuRestrictions() {
+        CHARACTER_IDS.forEach((charId) => {
+          const card = rosterGrid.querySelector(`.roster-card[data-char-id="${charId}"]`);
+          if (!card) return;
+          const isRestricted =
+            Boolean(state.sessionRole) &&
+            state.sessionRole !== "gm" &&
+            state.sessionRole !== `player_${charId}`;
+          card.classList.toggle("restricted", isRestricted);
+        });
+      }
+
+      function renderActiveSheet() {
+        const def = getActiveCharDef();
+        sheetStage.dataset.char = def.id;
+        sheetFirstName.textContent = def.firstName;
+        sheetLastName.textContent = def.lastName;
+        portraitSvgContainer.innerHTML = getPortraitSvg(def.id, "sheet-" + def.id);
+
+        renderAttributes();
+        renderPowers();
+        syncCharUI(def.id, false);
+        applyResolvedAssetsForSheet(def.id);
+      }
+
+      function openCharacterSheet(charId) {
+        hidePopover(true);
+        closeModal();
+        state.activeCharId = charId;
+        renderActiveSheet();
+        showView("sheet");
+      }
+
+      /* ==========================================================================
+         10. LOGIN & NAVEGAÇÃO ENTRE TELAS (PERMISSÕES JOGADOR VS. MESTRE)
+         ========================================================================== */
+      function showView(viewName) {
+        if (viewName === "gm" && state.sessionRole !== "gm") {
+          viewName = state.sessionRole ? "menu" : "login";
+        }
+        if (!state.sessionRole && viewName !== "login") {
+          viewName = "login";
+        }
+
+        state.activeView = viewName;
+
+        loginStage.classList.toggle("view-hidden", viewName !== "login");
+        menuStage.classList.toggle("view-hidden", viewName !== "menu");
+        sheetStage.classList.toggle("view-hidden", viewName !== "sheet");
+        gmStage.classList.toggle("view-hidden", viewName !== "gm");
+        if (mapStage) mapStage.classList.toggle("view-hidden", viewName !== "map");
+        if (boardStage) boardStage.classList.toggle("view-hidden", viewName !== "board");
+
+        const loggedIn = Boolean(state.sessionRole);
+        const isGM = state.sessionRole === "gm";
+
+        sessionPill.classList.toggle("view-hidden", !loggedIn);
+        backMenuBtn.classList.toggle("view-hidden", viewName !== "sheet");
+        openGmFab.classList.toggle("view-hidden", !(isGM && viewName === "sheet"));
+        openGmFromMenuBtn.classList.toggle("view-hidden", !isGM);
+        if (openMapFab) openMapFab.classList.toggle("view-hidden", viewName !== "sheet");
+        if (openBoardFab) openBoardFab.classList.toggle("view-hidden", viewName !== "sheet");
+
+        if (loggedIn) {
+          const roleLabel = isGM
+            ? "⚔ MESTRE"
+            : state.sessionRole === "player_ciclope"
+              ? "✦ CICLOPE"
+              : state.sessionRole === "player_wanda"
+                ? "✦ WANDA"
+                : "✦ LOKI";
+          sessionPillText.textContent = `${roleLabel} • ${state.sessionDisplayName}`;
+          menuEyebrow.textContent = isGM
+            ? "MODO MESTRE • ACESSO COMPLETO AO GRUPO"
+            : "PERFIL DE JOGADOR • ACESSO À SUA FICHA";
+          updateMenuRestrictions();
+        }
+
+        if (viewName !== "sheet") {
+          hidePopover(true);
+          closeModal();
+        }
+
+        pushPresenceToCloud();
+        updateStageScale();
+        emitCoreEvent("view", { view: viewName });
+      }
+
+      function logoutSession() {
+        state.sessionRole = null;
+        state.sessionDisplayName = "";
+        loginPinInput.value = "";
+        loginErrorMsg.textContent = "";
+        showView("login");
+        showToast("Sessão encerrada.");
+      }
+
+      document.querySelectorAll("#loginRolesGrid .role-option-btn:not(:disabled)").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.selectedLoginRole = btn.dataset.role;
+          document.querySelectorAll("#loginRolesGrid .role-option-btn").forEach((b) => {
+            b.classList.toggle("selected", b === btn);
+          });
+          loginErrorMsg.textContent = "";
+          const roleHint =
+            state.selectedLoginRole === "gm"
+              ? "Digite a chave do Mestre"
+              : state.selectedLoginRole === "player_ciclope"
+                ? "Digite a chave do jogador (Ciclope)"
+                : state.selectedLoginRole === "player_wanda"
+                  ? "Digite a chave da jogadora (Wanda)"
+                  : "Digite a chave do jogador (Loki)";
+          loginPinInput.placeholder = roleHint;
+        });
+      });
+
+      loginForm.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const pin = (loginPinInput.value || "").trim().toUpperCase();
+        const role = state.selectedLoginRole;
+        const expected = (
+          role === "gm"
+            ? state.pinGM
+            : role === "player_ciclope"
+              ? state.pinPlayerCiclope
+              : role === "player_wanda"
+                ? state.pinPlayerWanda
+                : state.pinPlayerLoki
+        ).toUpperCase();
+
+        if (!pin) {
+          loginErrorMsg.textContent = "Informe a chave de acesso para entrar.";
+          return;
+        }
+        if (pin !== expected) {
+          loginErrorMsg.textContent = "Chave incorreta. Verifique com o Mestre da mesa.";
+          return;
+        }
+
+        state.sessionRole = role;
+        const charId =
+          role === "player_ciclope"
+            ? "ciclope"
+            : role === "player_wanda"
+              ? "wanda"
+              : "loki";
+        state.activeCharId = charId;
+        const charDef = CHARACTERS[charId];
+
+        state.sessionDisplayName =
+          (loginNameInput.value || "").trim() ||
+          (role === "gm" ? "Mestre" : `Jogador (${charId === "wanda" ? "Wanda" : charDef.firstName})`);
+        loginErrorMsg.textContent = "";
+
+        renderActiveSheet();
+        updateMenuRestrictions();
+
+        logSessionEvent(
+          "system",
+          `${state.sessionDisplayName} entrou na mesa`,
+          role === "gm"
+            ? "Conectado como Mestre (Escudo liberado)."
+            : `Conectado como Jogador de ${charDef.fullName}.`,
+          role === "gm" ? "Mestre" : charDef.fullName
+        );
+
+        showView(role === "gm" ? "gm" : "menu");
+        showToast(
+          role === "gm"
+            ? `Bem-vindo, ${state.sessionDisplayName}! Escudo do Mestre liberado.`
+            : `Bem-vindo, ${state.sessionDisplayName}! Ficha de ${charDef.fullName} liberada.`
+        );
+      });
+
+      menuLogoutBtn.addEventListener("click", logoutSession);
+      gmLogoutBtn.addEventListener("click", logoutSession);
+      sessionPillLogoutBtn.addEventListener("click", logoutSession);
+      openGmFromMenuBtn.addEventListener("click", () => showView("gm"));
+      openGmFab.addEventListener("click", () => showView("gm"));
+      gmBackToMenuBtn.addEventListener("click", () => showView("menu"));
+      backMenuBtn.addEventListener("click", () => showView("menu"));
+      if (openMapFab) openMapFab.addEventListener("click", () => showView("map"));
+      if (openMapFromMenuBtn) openMapFromMenuBtn.addEventListener("click", () => showView("map"));
+      if (gmOpenMapBtn) gmOpenMapBtn.addEventListener("click", () => showView("map"));
+      if (openBoardFab) openBoardFab.addEventListener("click", () => showView("board"));
+      if (openBoardFromMenuBtn) openBoardFromMenuBtn.addEventListener("click", () => showView("board"));
+      if (gmOpenBoardBtn) gmOpenBoardBtn.addEventListener("click", () => showView("board"));
+      if (mapOpenBoardBtn) mapOpenBoardBtn.addEventListener("click", () => showView("board"));
+
+      /* ==========================================================================
+         11. CARD FLUTUANTE DE TRAÇOS E RÓTULOS (Hover + Clique para Fixar)
+         ========================================================================== */
+      function renderPopoverContent(type) {
+        const def = getActiveCharDef();
+        const isTracos = type === "tracos";
+        const items = isTracos ? def.traits : def.tags;
+
+        fcEyebrow.textContent = isTracos
+          ? `TRAITS • CARACTERÍSTICAS MECÂNICAS (${items.length})`
+          : `TAGS • EFEITOS NARRATIVOS & KARMA (${items.length})`;
+        fcTitle.innerHTML = isTracos
+          ? `TRA<span class="cedilha-fix">Ç</span>OS`
+          : "RÓTULOS";
+
+        fcBody.innerHTML = "";
+        items.forEach((item) => {
+          const el = document.createElement("div");
+          el.className = `fc-item${item.isTrouble ? " is-trouble" : ""}`;
+          el.innerHTML = `
+            <div class="fc-item-top">
+              <div class="fc-item-name">${item.en} <span class="fc-item-pt">(${item.pt})</span></div>
+              <span class="fc-item-tag">${item.tag}</span>
+            </div>
+            <p class="fc-item-desc">${item.desc}</p>
+          `;
+          fcBody.appendChild(el);
+        });
+        fcBody.scrollTop = 0;
+      }
+
+      function showPopover(type, pin = false) {
+        if (state.popoverHideTimer) {
+          clearTimeout(state.popoverHideTimer);
+          state.popoverHideTimer = null;
+        }
+        state.activePopover = type;
+        if (pin) state.pinnedPopover = true;
+
+        renderPopoverContent(type);
+        floatingCard.classList.add("visible");
+
+        btnTracos.classList.toggle("active", type === "tracos");
+        btnRotulos.classList.toggle("active", type === "rotulos");
+        btnTracos.setAttribute("aria-expanded", String(type === "tracos"));
+        btnRotulos.setAttribute("aria-expanded", String(type === "rotulos"));
+
+        fcPinBadge.textContent = state.pinnedPopover ? "Fixado" : "Passe o mouse / Clique";
+        fcPinBadge.classList.toggle("pinned", state.pinnedPopover);
+      }
+
+      function scheduleHidePopover() {
+        if (state.pinnedPopover) return;
+        if (state.popoverHideTimer) clearTimeout(state.popoverHideTimer);
+        state.popoverHideTimer = setTimeout(() => {
+          hidePopover(false);
+        }, 180);
+      }
+
+      function hidePopover(force = false) {
+        if (!force && state.pinnedPopover) return;
+        state.activePopover = null;
+        state.pinnedPopover = false;
+        floatingCard.classList.remove("visible");
+        btnTracos.classList.remove("active");
+        btnRotulos.classList.remove("active");
+        btnTracos.setAttribute("aria-expanded", "false");
+        btnRotulos.setAttribute("aria-expanded", "false");
+      }
+
+      [btnTracos, btnRotulos].forEach((btn) => {
+        const type = btn.dataset.popover;
+        btn.addEventListener("mouseenter", () => {
+          if (!state.pinnedPopover) showPopover(type, false);
+        });
+        btn.addEventListener("mouseleave", scheduleHidePopover);
+        btn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          if (state.pinnedPopover && state.activePopover === type) {
+            hidePopover(true);
+          } else {
+            showPopover(type, true);
+          }
+        });
+      });
+
+      floatingCard.addEventListener("mouseenter", () => {
+        if (state.popoverHideTimer) {
+          clearTimeout(state.popoverHideTimer);
+          state.popoverHideTimer = null;
+        }
+      });
+      floatingCard.addEventListener("mouseleave", scheduleHidePopover);
+      fcCloseBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        hidePopover(true);
+      });
+
+      document.addEventListener("click", (e) => {
+        if (
+          state.activePopover &&
+          !floatingCard.contains(e.target) &&
+          !btnTracos.contains(e.target) &&
+          !btnRotulos.contains(e.target)
+        ) {
+          hidePopover(true);
+        }
+      });
+
+      /* ==========================================================================
+         12. SISTEMA DE ROLAGEM 3D6 & CONCENTRAÇÃO
+         ========================================================================== */
+      function roll3d6WithMode(bonus, mode) {
+        let d1 = Math.floor(Math.random() * 6) + 1;
+        let marvel = Math.floor(Math.random() * 6) + 1;
+        let d3 = Math.floor(Math.random() * 6) + 1;
+        let extraNote = "";
+
+        if (mode === "edge") {
+          const reroll = Math.floor(Math.random() * 6) + 1;
+          const vals = [d1, marvel, d3];
+          const minIdx = vals.indexOf(Math.min(...vals));
+          if (reroll > vals[minIdx]) {
+            vals[minIdx] = reroll;
+            extraNote = " (Edge aplicado)";
+          } else {
+            extraNote = " (Edge mantido)";
+          }
+          [d1, marvel, d3] = vals;
+        } else if (mode === "trouble") {
+          const reroll = Math.floor(Math.random() * 6) + 1;
+          const vals = [d1, marvel, d3];
+          const maxIdx = vals.indexOf(Math.max(...vals));
+          if (reroll < vals[maxIdx]) {
+            vals[maxIdx] = reroll;
+            extraNote = " (Trouble aplicado)";
+          } else {
+            extraNote = " (Trouble mantido)";
+          }
+          [d1, marvel, d3] = vals;
+        }
+
+        const isFantastic = marvel === 1;
+        const marvelScore = isFantastic ? 6 : marvel;
+        const total = d1 + marvelScore + d3 + bonus;
+        return { d1, marvel, d3, marvelScore, isFantastic, total, extraNote };
+      }
+
+      function renderDamageCardHtml(dmg, damageLabel = "Saúde", fantasticEffect = "") {
+        const cls = dmg.blockedByDR
+          ? "damage-result-card is-blocked"
+          : dmg.isFantastic
+            ? "damage-result-card is-fantastic"
+            : "damage-result-card";
+
+        const titleText = dmg.blockedByDR
+          ? `DANO DE ${damageLabel.toUpperCase()} • BLOQUEADO`
+          : dmg.isFantastic
+            ? `★ DANO FANTÁSTICO DE ${damageLabel.toUpperCase()}`
+            : `DANO DE ${damageLabel.toUpperCase()} (SE ACERTAR)`;
+
+        const effectHtml =
+          dmg.isFantastic && fantasticEffect
+            ? `<div class="damage-effect-box"><strong>Efeito Fantástico:</strong> ${fantasticEffect}</div>`
+            : "";
+
+        return `
+          <div class="${cls}">
+            <div class="damage-result-top">
+              <span class="damage-result-label">${titleText}</span>
+              <span class="damage-result-num">${dmg.finalDamage}</span>
+            </div>
+            <div class="damage-formula-line">
+              Fórmula: <strong>${dmg.formulaText}</strong>
+              ${dmg.targetDR > 0 ? ` • DR Alvo: ${dmg.targetDR}` : ""}
+              ${dmg.focusDamageBonus > 0 ? ` • Bônus Focus: +${dmg.focusDamageBonus}` : ""}
+            </div>
+            ${effectHtml}
+          </div>
+        `;
+      }
+
+      function openConcentrationModal() {
+        hidePopover(true);
+        const charId = state.activeCharId;
+        const def = getActiveCharDef();
+        const c = getActiveCharState();
+
+        const box = document.createElement("div");
+        box.className = "roller-box";
+
+        const powerWrap = document.createElement("div");
+        powerWrap.className = "vital-input-group";
+        powerWrap.innerHTML = `<label>Efeito / Poder Mantido</label>`;
+        const powerSelect = document.createElement("select");
+        powerSelect.className = "login-input";
+        powerSelect.style.padding = "8px 10px";
+        powerSelect.style.fontSize = "13px";
+        def.concentrationOptions.forEach((opt) => {
+          const o = document.createElement("option");
+          o.value = opt;
+          o.textContent = opt;
+          if (opt === c.concentrationPower) o.selected = true;
+          powerSelect.appendChild(o);
+        });
+        powerSelect.addEventListener("change", () => {
+          c.concentrationPower = powerSelect.value;
+          syncCharUI(charId, true);
+        });
+        powerWrap.appendChild(powerSelect);
+        box.appendChild(powerWrap);
+
+        const configGrid = document.createElement("div");
+        configGrid.className = "vital-inputs-grid";
+
+        const attrGroup = document.createElement("div");
+        attrGroup.className = "vital-input-group";
+        attrGroup.innerHTML = `<label>Atributo do Teste</label>`;
+        const attrSelect = document.createElement("select");
+        attrSelect.className = "login-input";
+        attrSelect.style.padding = "8px 10px";
+        attrSelect.style.fontSize = "12.5px";
+        ["vigilance", "ego", "resilience"].forEach((attrId) => {
+          const a = def.attributes.find((item) => item.id === attrId);
+          if (!a) return;
+          const o = document.createElement("option");
+          o.value = a.id;
+          o.textContent = `${a.label} (+${a.ability})`;
+          if (a.id === c.concAttr) o.selected = true;
+          attrSelect.appendChild(o);
+        });
+        attrSelect.addEventListener("change", () => {
+          c.concAttr = attrSelect.value;
+        });
+        attrGroup.appendChild(attrSelect);
+
+        const tnGroup = document.createElement("div");
+        tnGroup.className = "vital-input-group";
+        tnGroup.innerHTML = `<label>Dificuldade (NA / TN)</label>`;
+        const tnInput = document.createElement("input");
+        tnInput.type = "number";
+        tnInput.className = "vital-editor-input";
+        tnInput.style.padding = "6px 8px";
+        tnInput.value = c.concTN;
+        tnInput.min = 1;
+        tnInput.addEventListener("input", () => {
+          const v = parseInt(tnInput.value, 10);
+          if (!isNaN(v)) c.concTN = Math.max(1, v);
+        });
+        tnGroup.appendChild(tnInput);
+
+        configGrid.appendChild(attrGroup);
+        configGrid.appendChild(tnGroup);
+        box.appendChild(configGrid);
+
+        const modeRow = document.createElement("div");
+        modeRow.className = "roll-mode-row";
+        const modes = [
+          { id: "trouble", label: "Trouble (Desv.)" },
+          { id: "normal", label: "Normal" },
+          { id: "edge", label: "Edge (Vant.)" }
+        ];
+        function updateConcModes() {
+          modeRow.innerHTML = "";
+          modes.forEach((m) => {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = `mode-pill${state.rollMode === m.id ? " active" : ""}`;
+            btn.textContent = m.label;
+            btn.addEventListener("click", () => {
+              state.rollMode = m.id;
+              updateConcModes();
+            });
+            modeRow.appendChild(btn);
+          });
+        }
+        updateConcModes();
+        box.appendChild(modeRow);
+
+        const resultArea = document.createElement("div");
+        resultArea.className = "roll-result-area";
+        resultArea.innerHTML = c.concentrating
+          ? `<span class="roll-total-line">Em concentração com <strong>${c.concentrationPower}</strong>. Role abaixo caso sofra dano ou distração.</span>`
+          : `<span class="roll-total-line">Concentração inativa. Ative abaixo quando conjurar um poder contínuo.</span>`;
+        box.appendChild(resultArea);
+
+        function runConcentrationCheck() {
+          const attrObj = def.attributes.find((a) => a.id === c.concAttr) || def.attributes[3];
+          const tn = Math.max(1, parseInt(tnInput.value, 10) || 10);
+          c.concTN = tn;
+
+          const res = roll3d6WithMode(attrObj.ability, state.rollMode);
+          const success = res.total >= tn;
+
+          if (!success && c.concentrating) {
+            c.concentrating = false;
+            syncCharUI(charId, true);
+          }
+
+          resultArea.innerHTML = `
+            <div class="dice-row">
+              <div class="die-chip">${res.d1}</div>
+              <div class="die-chip marvel-die">${res.isFantastic ? "M" : res.marvel}</div>
+              <div class="die-chip">${res.d3}</div>
+            </div>
+            <div class="roll-total-line">
+              ${attrObj.label} (${res.d1}+${res.marvelScore}+${res.d3} + ${attrObj.ability}): <strong>${res.total}</strong> vs NA ${tn}
+              ${res.isFantastic ? `<span class="roll-fantastic-tag">Fantástico!</span>` : ""}
+            </div>
+            <div class="conc-check-banner ${success ? "success" : "fail"}" style="width: 100%;">
+              ${success ? "✦ CONCENTRAÇÃO MANTIDA!" : "✕ CONCENTRAÇÃO PERDIDA! (Desativada)"}
+            </div>
+          `;
+
+          logSessionEvent(
+            "concentration",
+            `Teste de Concentração: ${success ? "MANTIDA" : "PERDIDA"} (${res.total} vs NA ${tn})`,
+            `Poder: ${c.concentrationPower} • ${attrObj.label} [${res.d1}, ${res.isFantastic ? "M(6)" : res.marvel}, ${res.d3}] + ${attrObj.ability}${res.extraNote}`,
+            def.fullName
+          );
+        }
+
+        openModal({
+          iconHtml: ICONS.focusRing,
+          category: "Controle Contínuo",
+          title: "CONCENTRAÇÃO",
+          badges: [
+            { label: "Status", value: c.concentrating ? "ATIVA" : "INATIVA" },
+            { label: "Efeito", value: c.concentrationPower }
+          ],
+          description:
+            "Mantenha o estado de Concentração ativo enquanto sustenta poderes contínuos. Se Saúde ou Focus chegar a 0, a Concentração encerra automaticamente.",
+          customEl: box,
+          actions: [
+            {
+              label: c.concentrating ? "Encerrar Concentração" : "Ativar Concentração",
+              secondary: c.concentrating,
+              onClick: () => {
+                if (!c.concentrating && (c.saude <= 0 || c.focus <= 0)) {
+                  showToast("Não é possível ativar Concentração com Saúde ou Focus em 0 ou menor.");
+                  return;
+                }
+                c.concentrating = !c.concentrating;
+                syncCharUI(charId, true);
+                logSessionEvent(
+                  "concentration",
+                  c.concentrating
+                    ? `Entrou em Concentração (${c.concentrationPower})`
+                    : `Encerrou Concentração (${c.concentrationPower})`,
+                  c.concentrating
+                    ? "Efeito contínuo ativo na ficha."
+                    : "Efeito contínuo finalizado manualmente.",
+                  def.fullName
+                );
+                openConcentrationModal();
+              }
+            },
+            {
+              label: "Testar Concentração (3d6)",
+              onClick: runConcentrationCheck
+            }
+          ]
+        });
+      }
+
+      btnConcentracao.addEventListener("click", openConcentrationModal);
+
+      /* ==========================================================================
+         13. RENDERIZAÇÃO DA TABELA DE ATRIBUTOS, PODERES, FEED & INICIATIVA
+         ========================================================================== */
+      function renderAttributes() {
+        const def = getActiveCharDef();
+        attrRowsContainer.innerHTML = "";
+        def.attributes.forEach((attr) => {
+          const row = document.createElement("button");
+          row.type = "button";
+          row.className = "attr-row";
+          row.innerHTML = `
+            <div class="attr-cell-main">
+              <span class="attr-num">${attr.ability}</span>
+              <span class="attr-label">${attr.label}</span>
+            </div>
+            <div class="attr-num">${attr.defense}</div>
+            <div class="attr-num">${attr.nonCombat}</div>
+          `;
+          row.addEventListener("click", () => openAttributeModal(attr));
+          attrRowsContainer.appendChild(row);
+        });
+      }
+
+      function renderPowers() {
+        const def = getActiveCharDef();
+        powersContainer.innerHTML = "";
+        def.powerGroups.forEach((group) => {
+          const groupEl = document.createElement("div");
+          const titleEl = document.createElement("h3");
+          titleEl.className = "power-group-title";
+          titleEl.textContent = group.title;
+          groupEl.appendChild(titleEl);
+
+          const listEl = document.createElement("div");
+          listEl.className = "power-list";
+
+          group.powers.forEach((power) => {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = `power-item-btn${power.signature ? " is-signature" : ""}`;
+            btn.innerHTML = `
+              <span class="power-icon" aria-hidden="true">${ICONS[group.iconKey] || ICONS.star}</span>
+              <span>${power.name}</span>${power.signature ? `<span class="power-sig-badge">★ DESTAQUE</span>` : ""}
+            `;
+            btn.addEventListener("click", () => openPowerModal(power, group));
+            listEl.appendChild(btn);
+          });
+
+          groupEl.appendChild(listEl);
+          powersContainer.appendChild(groupEl);
+        });
+      }
+
+      function formatLogTime(ts) {
+        try {
+          const d = new Date(ts || Date.now());
+          return d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+        } catch (e) {
+          return "--:--";
+        }
+      }
+
+      function renderGmFeed() {
+        gmFeedList.innerHTML = "";
+        const filtered =
+          state.feedFilter === "all"
+            ? state.feedLogs
+            : state.feedLogs.filter((l) => l.type === state.feedFilter);
+
+        if (!filtered.length) {
+          gmFeedList.innerHTML = `<div style="text-align:center; padding: 28px 10px; font-size: 12px; color: var(--text-muted);">Nenhuma ação registrada neste filtro ainda. Rolagens, danos e alterações das fichas aparecerão aqui ao vivo.</div>`;
+          return;
+        }
+
+        filtered.forEach((entry) => {
+          const card = document.createElement("div");
+          card.className = `feed-entry type-${entry.type || "system"}`;
+          card.innerHTML = `
+            <div class="feed-entry-top">
+              <span class="feed-entry-actor">${entry.actor || "Mesa"} • ${entry.playerName || ""}</span>
+              <span>${formatLogTime(entry.createdAt)}</span>
+            </div>
+            <div class="feed-entry-summary">${entry.summary || ""}</div>
+            ${entry.details ? `<div class="feed-entry-details">${entry.details}</div>` : ""}
+          `;
+          gmFeedList.appendChild(card);
+        });
+      }
+
+      function renderGmInitiative() {
+        emitCoreEvent("initiative");
+        gmRoundNum.textContent = state.gmRound;
+        gmInitList.innerHTML = "";
+
+        const sorted = [...state.gmInitiative].sort((a, b) => (b.init || 0) - (a.init || 0));
+        if (!sorted.length) {
+          gmInitList.innerHTML = `<div style="font-size: 11.5px; color: var(--text-muted); text-align:center; padding: 14px;">Adicione personagens e inimigos acima.</div>`;
+          return;
+        }
+
+        const safeIdx = state.gmTurnIndex % sorted.length;
+        sorted.forEach((item, idx) => {
+          const row = document.createElement("div");
+          row.className = `init-item${idx === safeIdx ? " current-turn" : ""}`;
+          row.innerHTML = `
+            <div style="display:flex; align-items:center; gap:9px; min-width:0;">
+              <div class="init-score">${item.init}</div>
+              <div style="min-width:0;">
+                <div style="font-weight:700; color:#ffffff; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${item.name}</div>
+                <div style="font-size:10.5px; color:var(--text-muted);">HP: ${item.hp} ${idx === safeIdx ? "• TURNO ATUAL" : ""}</div>
+              </div>
+            </div>
+            <button type="button" class="small-btn" data-remove-init="${item.id}" style="padding:3px 7px;">×</button>
+          `;
+          gmInitList.appendChild(row);
+        });
+
+        gmInitList.querySelectorAll("[data-remove-init]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const id = btn.dataset.removeInit;
+            state.gmInitiative = state.gmInitiative.filter((i) => i.id !== id);
+            renderGmInitiative();
+            pushGmStateToCloud();
+          });
+        });
+      }
+
+      /* ==========================================================================
+         14. MODAIS INTERATIVOS (Atributos + 3d6/Dano, Poderes Ofensivos, Cura, Vitais)
+         ========================================================================== */
+      function openModal({ iconHtml, category, title, badges = [], description = "", customEl = null, actions = [], wide = false }) {
+        if (modalCard) modalCard.classList.toggle("modal-wide", Boolean(wide));
+        modalIconBox.innerHTML = iconHtml || ICONS.star;
+        modalCategory.textContent = category || "";
+        modalTitle.textContent = title || "";
+
+        modalBadges.innerHTML = "";
+        badges.forEach((b) => {
+          const el = document.createElement("span");
+          el.className = "modal-badge";
+          el.innerHTML = `${b.label}:<strong>${b.value}</strong>`;
+          modalBadges.appendChild(el);
+        });
+        modalBadges.style.display = badges.length ? "flex" : "none";
+
+        modalDesc.textContent = description;
+        modalCustomArea.innerHTML = "";
+        if (customEl) modalCustomArea.appendChild(customEl);
+
+        modalActions.innerHTML = "";
+        actions.forEach((act) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = `action-btn${act.secondary ? " secondary" : ""}`;
+          btn.textContent = act.label;
+          btn.addEventListener("click", act.onClick);
+          modalActions.appendChild(btn);
+        });
+
+        const closeBtn = document.createElement("button");
+        closeBtn.type = "button";
+        closeBtn.className = "action-btn secondary";
+        closeBtn.textContent = "Fechar";
+        closeBtn.addEventListener("click", closeModal);
+        modalActions.appendChild(closeBtn);
+
+        modalBackdrop.classList.add("open");
+        modalBackdrop.setAttribute("aria-hidden", "false");
+      }
+
+      function closeModal() {
+        modalBackdrop.classList.remove("open");
+        modalBackdrop.setAttribute("aria-hidden", "true");
+      }
+
+      modalCloseBtn.addEventListener("click", closeModal);
+      modalBackdrop.addEventListener("click", (e) => {
+        if (e.target === modalBackdrop) closeModal();
+      });
+
+      function openAttributeModal(attr) {
+        const charId = state.activeCharId;
+        const def = getActiveCharDef();
+        const c = getActiveCharState();
+        const isOffensive = OFFENSIVE_ATTRS.includes(attr.id);
+        const multInfo = getCharAttackMult(charId, attr.id);
+        let lastRoll = null;
+
+        const roller = document.createElement("div");
+        roller.className = "roller-box";
+
+        const modeRow = document.createElement("div");
+        modeRow.className = "roll-mode-row";
+        const modes = [
+          { id: "trouble", label: "Trouble (Desv.)" },
+          { id: "normal", label: "Normal" },
+          { id: "edge", label: "Edge (Vant.)" }
+        ];
+
+        let drInput = null;
+        if (isOffensive) {
+          const drRow = document.createElement("div");
+          drRow.className = "damage-controls-row";
+          drRow.innerHTML = `
+            <span>Fórmula base: <strong style="color:var(--accent-bright);">${formatBaseDamageFormula(charId, attr.id)}</strong></span>
+            <label class="dr-inline-wrap">
+              <span>DR do Alvo:</span>
+              <input type="number" class="dr-mini-input" value="0" min="0" max="20" />
+            </label>
+          `;
+          drInput = drRow.querySelector("input");
+          drInput.addEventListener("input", () => {
+            if (lastRoll) renderRollAndDamage(lastRoll);
+          });
+          roller.appendChild(modeRow);
+          roller.appendChild(drRow);
+        } else {
+          roller.appendChild(modeRow);
+        }
+
+        const resultArea = document.createElement("div");
+        resultArea.className = "roll-result-area";
+        resultArea.innerHTML = `<span class="roll-total-line">Clique em <strong>Rolar 3d6 + ${attr.ability}</strong> para testar ${attr.label}.</span>`;
+
+        const historyEl = document.createElement("div");
+        historyEl.className = "roll-history";
+
+        function renderHistory() {
+          if (!c.rollHistory.length) {
+            historyEl.style.display = "none";
+            return;
+          }
+          historyEl.style.display = "flex";
+          historyEl.innerHTML =
+            `<strong>Últimas rolagens:</strong>` +
+            c.rollHistory.slice(0, 3).map((h) => `<span>• ${h}</span>`).join("");
+        }
+
+        function updateModeButtons() {
+          modeRow.innerHTML = "";
+          modes.forEach((m) => {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = `mode-pill${state.rollMode === m.id ? " active" : ""}`;
+            btn.textContent = m.label;
+            btn.addEventListener("click", () => {
+              state.rollMode = m.id;
+              updateModeButtons();
+            });
+            modeRow.appendChild(btn);
+          });
+        }
+
+        function computeAttrDamage(rollRes) {
+          const targetDR = drInput ? Math.max(0, parseInt(drInput.value, 10) || 0) : 0;
+          return calculateDamage({
+            marvelDie: rollRes.marvel,
+            rank: multInfo.rank,
+            multBonus: multInfo.multBonus,
+            abilityScore: attr.ability,
+            focusBoost: 0,
+            targetDR,
+            halfOnNormal: false
+          });
+        }
+
+        function renderRollAndDamage(rollRes) {
+          let dmgHtml = "";
+          if (isOffensive) {
+            const dmg = computeAttrDamage(rollRes);
+            dmgHtml = renderDamageCardHtml(dmg, "Saúde", "");
+          }
+
+          resultArea.innerHTML = `
+            <div class="dice-row">
+              <div class="die-chip" title="Dado 1">${rollRes.d1}</div>
+              <div class="die-chip marvel-die" title="Dado Marvel (1 = Fantástico / 6)">${rollRes.isFantastic ? "M" : rollRes.marvel}</div>
+              <div class="die-chip" title="Dado 3">${rollRes.d3}</div>
+            </div>
+            <div class="roll-total-line">
+              Acerto (${rollRes.d1}+${rollRes.marvelScore}+${rollRes.d3} + ${attr.ability}): <strong>${rollRes.total}</strong>
+              ${rollRes.isFantastic ? `<span class="roll-fantastic-tag">Fantástico!</span>` : ""}
+              ${rollRes.extraNote ? `<span style="color:var(--text-muted);font-size:11px;">${rollRes.extraNote}</span>` : ""}
+            </div>
+            ${dmgHtml}
+          `;
+        }
+
+        function executeRoll() {
+          const res = roll3d6WithMode(attr.ability, state.rollMode);
+          lastRoll = res;
+          renderRollAndDamage(res);
+
+          if (isOffensive) {
+            const dmg = computeAttrDamage(res);
+            const summaryLine = `${attr.label}: ${res.total} | Dano: ${dmg.finalDamage} [${res.d1}, ${res.isFantastic ? "M(6)" : res.marvel}, ${res.d3}] + ${attr.ability}${res.extraNote}`;
+            c.rollHistory.unshift(summaryLine);
+            if (c.rollHistory.length > 6) c.rollHistory.pop();
+            renderHistory();
+
+            logSessionEvent(
+              "roll",
+              `Rolou ${attr.label}: ${res.total}${res.isFantastic ? " ★ FANTÁSTICO!" : ""} • Dano: ${dmg.finalDamage}`,
+              `Dados: [${res.d1}, ${res.isFantastic ? "M(6)" : res.marvel}, ${res.d3}] + ${attr.ability}${res.extraNote} | Dano de Saúde: ${dmg.finalDamage} | Fórmula: ${dmg.formulaText} | DR alvo: ${dmg.targetDR}`,
+              def.fullName
+            );
+          } else {
+            const summaryLine = `${attr.label}: ${res.total} [${res.d1}, ${res.isFantastic ? "M(6)" : res.marvel}, ${res.d3}] + ${attr.ability}${res.extraNote}`;
+            c.rollHistory.unshift(summaryLine);
+            if (c.rollHistory.length > 6) c.rollHistory.pop();
+            renderHistory();
+
+            logSessionEvent(
+              "roll",
+              `Rolou ${attr.label}: ${res.total}${res.isFantastic ? " ★ FANTÁSTICO!" : ""}`,
+              `Dados: [${res.d1}, ${res.isFantastic ? "M(6)" : res.marvel}, ${res.d3}] + ${attr.ability}${res.extraNote}`,
+              def.fullName
+            );
+          }
+        }
+
+        updateModeButtons();
+        renderHistory();
+        roller.appendChild(resultArea);
+        roller.appendChild(historyEl);
+
+        const badges = [
+          { label: "Habilidade", value: `+${attr.ability}` },
+          { label: "Defesa", value: attr.defense },
+          { label: "Fora de Combate", value: `+${attr.nonCombat}` }
+        ];
+        if (isOffensive) {
+          badges.push({ label: "Dano", value: formatBaseDamageFormula(charId, attr.id) });
+        }
+
+        openModal({
+          iconHtml: ICONS.dice,
+          category: isOffensive ? `Atributo & Dano d616 • Rank ${c.rank}` : "Atributo & Teste 3d6",
+          title: attr.label,
+          badges,
+          description: attr.desc,
+          customEl: roller,
+          actions: [
+            {
+              label: isOffensive ? `Atacar / Rolar 3d6 + ${attr.ability}` : `Rolar 3d6 + ${attr.ability}`,
+              onClick: executeRoll
+            }
+          ]
+        });
+      }
+
+      function openPowerModal(power, group) {
+        const charId = state.activeCharId;
+        const def = getActiveCharDef();
+        const c = getActiveCharState();
+
+        /* CASO 1: PODER COM ATAQUE / CÁLCULO DE DANO d616 */
+        if (power.attack) {
+          const atk = power.attack;
+          const attrObj = def.attributes.find((a) => a.id === atk.attr) || def.attributes[0];
+          const multInfo = getCharAttackMult(charId, atk.attr);
+          let powerMode = atk.defaultMode || "normal";
+          let lastRoll = null;
+          let lastFocusBoostUsed = 0;
+
+          const box = document.createElement("div");
+          box.className = "roller-box";
+
+          const modeRow = document.createElement("div");
+          modeRow.className = "roll-mode-row";
+          const modes = [
+            { id: "trouble", label: "Trouble (Desv.)" },
+            { id: "normal", label: "Normal" },
+            { id: "edge", label: "Edge (Vant.)" }
+          ];
+          function updatePowerModes() {
+            modeRow.innerHTML = "";
+            modes.forEach((m) => {
+              const btn = document.createElement("button");
+              btn.type = "button";
+              btn.className = `mode-pill${powerMode === m.id ? " active" : ""}`;
+              btn.textContent = m.label;
+              btn.addEventListener("click", () => {
+                powerMode = m.id;
+                updatePowerModes();
+              });
+              modeRow.appendChild(btn);
+            });
+          }
+          updatePowerModes();
+          box.appendChild(modeRow);
+
+          let drInput = null;
+          let focusSlider = null;
+          let focusBoostLabel = null;
+          let formulaPreviewEl = null;
+
+          if (!atk.noDamage) {
+            const drRow = document.createElement("div");
+            drRow.className = "damage-controls-row";
+            drRow.innerHTML = `
+              <span>Fórmula: <strong style="color:var(--accent-bright);" data-formula-preview>${formatBaseDamageFormula(charId, atk.attr)}</strong></span>
+              <label class="dr-inline-wrap">
+                <span>DR do Alvo:</span>
+                <input type="number" class="dr-mini-input" value="0" min="0" max="20" />
+              </label>
+            `;
+            formulaPreviewEl = drRow.querySelector("[data-formula-preview]");
+            drInput = drRow.querySelector("input");
+            drInput.addEventListener("input", () => {
+              if (lastRoll) renderAttackResult(lastRoll, lastFocusBoostUsed);
+            });
+            box.appendChild(drRow);
+
+            if (atk.canBoostWithFocus) {
+              const boostBox = document.createElement("div");
+              boostBox.className = "focus-boost-box";
+              boostBox.innerHTML = `
+                <div class="focus-boost-top">
+                  <span>Amplificar com Focus Extra (+1 dano / 2 Focus)</span>
+                  <strong data-boost-text>0 Focus (+0 dano)</strong>
+                </div>
+                <input type="range" class="focus-boost-slider" min="0" max="20" step="2" value="0" />
+                <div style="font-size: 10.5px; color: var(--text-muted);" data-total-cost-line>
+                  Custo total: ${power.cost} Focus (Disponível: ${c.focus})
+                </div>
+              `;
+              focusSlider = boostBox.querySelector("input");
+              focusBoostLabel = boostBox.querySelector("[data-boost-text]");
+              const totalCostLine = boostBox.querySelector("[data-total-cost-line]");
+
+              const refreshBoostUI = () => {
+                const extra = parseInt(focusSlider.value, 10) || 0;
+                const bonusDmg = Math.floor(extra / 2);
+                focusBoostLabel.textContent = `${extra} Focus (+${bonusDmg} dano)`;
+                totalCostLine.textContent = `Custo total: ${power.cost + extra} Focus (Disponível: ${c.focus})`;
+                if (formulaPreviewEl) {
+                  formulaPreviewEl.textContent = formatBaseDamageFormula(charId, atk.attr, bonusDmg);
+                }
+              };
+              focusSlider.addEventListener("input", refreshBoostUI);
+              box.appendChild(boostBox);
+            }
+          }
+
+          const resultArea = document.createElement("div");
+          resultArea.className = "roll-result-area";
+          resultArea.innerHTML = `<span class="roll-total-line">Ataque de <strong>${attrObj.label} (+${attrObj.ability})</strong> vs Defesa de <strong>${atk.vsDefense}</strong>.</span>`;
+          box.appendChild(resultArea);
+
+          function computePowerDamage(rollRes, focusExtraSpent) {
+            const targetDR = drInput ? Math.max(0, parseInt(drInput.value, 10) || 0) : 0;
+            return calculateDamage({
+              marvelDie: rollRes.marvel,
+              rank: multInfo.rank,
+              multBonus: multInfo.multBonus,
+              abilityScore: attrObj.ability,
+              focusBoost: focusExtraSpent,
+              targetDR,
+              halfOnNormal: Boolean(atk.halfOnNormal)
+            });
+          }
+
+          function renderAttackResult(rollRes, focusExtraSpent) {
+            let dmgBlock = "";
+            if (atk.noDamage) {
+              if (rollRes.isFantastic && atk.fantasticEffect) {
+                dmgBlock = `<div class="damage-effect-box" style="width:100%;"><strong>★ Efeito Fantástico:</strong> ${atk.fantasticEffect}</div>`;
+              }
+            } else {
+              const dmg = computePowerDamage(rollRes, focusExtraSpent);
+              dmgBlock = renderDamageCardHtml(
+                dmg,
+                atk.damageLabel || (atk.damageType === "focus" ? "Focus" : "Saúde"),
+                atk.fantasticEffect || ""
+              );
+            }
+
+            resultArea.innerHTML = `
+              <div class="dice-row">
+                <div class="die-chip" title="Dado 1">${rollRes.d1}</div>
+                <div class="die-chip marvel-die" title="Dado Marvel (1 = Fantástico / 6)">${rollRes.isFantastic ? "M" : rollRes.marvel}</div>
+                <div class="die-chip" title="Dado 3">${rollRes.d3}</div>
+              </div>
+              <div class="roll-total-line">
+                Acerto (${rollRes.d1}+${rollRes.marvelScore}+${rollRes.d3} + ${attrObj.ability}): <strong>${rollRes.total}</strong> vs Defesa de ${atk.vsDefense}
+                ${rollRes.isFantastic ? `<span class="roll-fantastic-tag">Fantástico!</span>` : ""}
+                ${rollRes.extraNote ? `<span style="color:var(--text-muted);font-size:11px;">${rollRes.extraNote}</span>` : ""}
+              </div>
+              ${dmgBlock}
+            `;
+          }
+
+          function executePowerAttack() {
+            const extraFocus = focusSlider ? parseInt(focusSlider.value, 10) || 0 : 0;
+            const totalFocusCost = (power.cost || 0) + extraFocus;
+
+            if (totalFocusCost > 0 && c.focus < totalFocusCost) {
+              showToast(`Focus insuficiente (${c.focus} disponível para custo total de ${totalFocusCost} Focus).`);
+              return;
+            }
+
+            if (totalFocusCost > 0) {
+              c.focus = Math.max(-c.focusMax, c.focus - totalFocusCost);
+            }
+            if (power.usesConcentration && c.saude > 0 && c.focus > 0) {
+              c.concentrating = true;
+              c.concentrationPower = power.name;
+            }
+            if (totalFocusCost > 0 || power.usesConcentration) {
+              syncCharUI(charId, true);
+            }
+
+            const res = roll3d6WithMode(attrObj.ability, powerMode);
+            lastRoll = res;
+            lastFocusBoostUsed = extraFocus;
+            renderAttackResult(res, extraFocus);
+
+            if (atk.noDamage) {
+              logSessionEvent(
+                "roll",
+                `${power.name}: Acerto ${res.total} vs ${atk.vsDefense}${res.isFantastic ? " ★ FANTÁSTICO!" : ""}`,
+                `Dados: [${res.d1}, ${res.isFantastic ? "M(6)" : res.marvel}, ${res.d3}] + ${attrObj.ability}${res.extraNote}${totalFocusCost > 0 ? ` | Custo: −${totalFocusCost} Focus` : ""}${power.usesConcentration ? " | Concentração ativa" : ""}${res.isFantastic && atk.fantasticEffect ? ` | Efeito: ${atk.fantasticEffect}` : ""}`,
+                def.fullName
+              );
+            } else {
+              const dmg = computePowerDamage(res, extraFocus);
+              const dmgKind = atk.damageType === "focus" ? "Focus" : "Saúde";
+              const effectNote = res.isFantastic && atk.fantasticEffect ? ` | Efeito Fantástico: ${atk.fantasticEffect}` : "";
+              const costNote = totalFocusCost > 0 ? ` | Custo: −${totalFocusCost} Focus${extraFocus > 0 ? ` (+${Math.floor(extraFocus / 2)} bônus dano)` : ""}` : "";
+
+              logSessionEvent(
+                "roll",
+                `${power.name}: Acerto ${res.total} vs ${atk.vsDefense}${res.isFantastic ? " ★ FANTÁSTICO!" : ""} • Dano (${dmgKind}): ${dmg.finalDamage}`,
+                `Dano de ${dmgKind}: ${dmg.finalDamage} | Fórmula: ${dmg.formulaText} | DR alvo: ${dmg.targetDR} | Dados: [${res.d1}, ${res.isFantastic ? "M(6)" : res.marvel}, ${res.d3}] + ${attrObj.ability}${res.extraNote}${costNote}${effectNote}`,
+                def.fullName
+              );
+            }
+
+            if (focusSlider) {
+              const costLine = box.querySelector("[data-total-cost-line]");
+              if (costLine) {
+                costLine.textContent = `Custo total: ${power.cost + extraFocus} Focus (Disponível: ${c.focus})`;
+              }
+            }
+          }
+
+          const badges = [
+            { label: "Custo Base", value: power.cost > 0 ? `${power.cost} Focus` : "Sem custo" },
+            { label: "Ataque", value: `${attrObj.label} (+${attrObj.ability}) vs ${atk.vsDefense}` }
+          ];
+          if (!atk.noDamage) {
+            badges.push({
+              label: atk.halfOnNormal ? "Dano (½ normal)" : atk.damageType === "focus" ? "Dano de Focus" : "Dano Base",
+              value: formatBaseDamageFormula(charId, atk.attr)
+            });
+          }
+          badges.push({ label: "Alcance", value: power.range });
+
+          openModal({
+            iconHtml: ICONS[group.iconKey] || ICONS.star,
+            category: `${group.title} • Rank ${c.rank}`,
+            title: power.name,
+            badges,
+            description: power.desc,
+            customEl: box,
+            actions: [
+              {
+                label: atk.noDamage ? "Rolar Ataque Tático (3d6)" : "Atacar & Calcular Dano (3d6)",
+                onClick: executePowerAttack
+              }
+            ]
+          });
+          return;
+        }
+
+        /* CASO 2: DO THIS ALL DAY (Gasta Focus → Recupera 2 Saúde por 1 Focus) */
+        if (power.recovery) {
+          const ratio = power.recovery.ratioHealthPerFocus || 2;
+          const box = document.createElement("div");
+          box.className = "vital-editor";
+
+          const quickRow = document.createElement("div");
+          quickRow.className = "vital-quick-btns";
+          quickRow.style.gridTemplateColumns = "repeat(4, 1fr)";
+
+          const inputGroup = document.createElement("div");
+          inputGroup.className = "vital-input-group";
+          inputGroup.innerHTML = `<label>Focus a Gastar (Disponível: ${c.focus})</label>`;
+          const spendInput = document.createElement("input");
+          spendInput.type = "number";
+          spendInput.className = "vital-editor-input";
+          spendInput.min = 1;
+          spendInput.max = Math.max(1, c.focus);
+          spendInput.value = Math.min(power.recovery.defaultFocusSpend || 10, Math.max(1, c.focus));
+          inputGroup.appendChild(spendInput);
+
+          const previewEl = document.createElement("div");
+          previewEl.className = "damage-result-card";
+
+          function updateRecoveryPreview() {
+            const spend = Math.max(0, parseInt(spendInput.value, 10) || 0);
+            const rawHeal = spend * ratio;
+            const targetSaude = Math.min(c.saudeMax, c.saude + rawHeal);
+            const actualHeal = Math.max(0, targetSaude - c.saude);
+            previewEl.innerHTML = `
+              <div class="damage-result-top">
+                <span class="damage-result-label">RECUPERAÇÃO DE SAÚDE (2:1 FOCUS)</span>
+                <span class="damage-result-num">+${actualHeal}</span>
+              </div>
+              <div class="damage-formula-line">
+                Gastar <strong>${spend} Focus</strong> → Cura bruta: +${rawHeal} • Saúde: <strong>${c.saude} → ${targetSaude}</strong> (Máx: ${c.saudeMax})
+              </div>
+            `;
+          }
+
+          [5, 10, 15, 20].forEach((val) => {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "quick-btn";
+            btn.textContent = `${val} Focus`;
+            btn.addEventListener("click", () => {
+              spendInput.value = val;
+              updateRecoveryPreview();
+            });
+            quickRow.appendChild(btn);
+          });
+
+          spendInput.addEventListener("input", updateRecoveryPreview);
+          box.appendChild(quickRow);
+          box.appendChild(inputGroup);
+          box.appendChild(previewEl);
+          updateRecoveryPreview();
+
+          openModal({
+            iconHtml: ICONS[group.iconKey] || ICONS.star,
+            category: group.title,
+            title: power.name,
+            badges: [
+              { label: "Taxa", value: "2 Saúde por 1 Focus" },
+              { label: "Saúde Atual", value: `${c.saude} / ${c.saudeMax}` },
+              { label: "Focus Atual", value: `${c.focus} / ${c.focusMax}` }
+            ],
+            description: power.desc,
+            customEl: box,
+            actions: [
+              {
+                label: "Recuperar Saúde (2:1 Focus)",
+                onClick: () => {
+                  const spend = Math.max(0, parseInt(spendInput.value, 10) || 0);
+                  if (spend <= 0) {
+                    showToast("Informe quantos pontos de Focus deseja gastar.");
+                    return;
+                  }
+                  if (c.focus < spend) {
+                    showToast(`Focus insuficiente (${c.focus} disponível para gastar ${spend}).`);
+                    return;
+                  }
+                  const oldSaude = c.saude;
+                  const oldFocus = c.focus;
+                  const healAmt = spend * ratio;
+                  c.focus = Math.max(-c.focusMax, c.focus - spend);
+                  c.saude = Math.min(c.saudeMax, c.saude + healAmt);
+                  const recovered = c.saude - oldSaude;
+                  syncCharUI(charId, true);
+                  closeModal();
+
+                  logSessionEvent(
+                    "power",
+                    `Usou ${power.name} (−${spend} Focus → +${recovered} Saúde)`,
+                    `Saúde: ${oldSaude} → ${c.saude} | Focus: ${oldFocus} → ${c.focus}`,
+                    def.fullName
+                  );
+                  showToast(`${power.name}: +${recovered} Saúde (−${spend} Focus).`, () => {
+                    c.saude = oldSaude;
+                    c.focus = oldFocus;
+                    syncCharUI(charId, true);
+                  });
+                }
+              }
+            ]
+          });
+          return;
+        }
+
+        /* CASO 3: HEALING HANDS (Cura de Saúde em si ou aliado) */
+        if (power.healing) {
+          const box = document.createElement("div");
+          box.className = "vital-editor";
+
+          const grid = document.createElement("div");
+          grid.className = "vital-inputs-grid";
+
+          const amtGroup = document.createElement("div");
+          amtGroup.className = "vital-input-group";
+          amtGroup.innerHTML = `<label>Pontos de Cura</label>`;
+          const amtInput = document.createElement("input");
+          amtInput.type = "number";
+          amtInput.className = "vital-editor-input";
+          amtInput.min = 1;
+          amtInput.value = power.healing.defaultAmount || 15;
+          amtGroup.appendChild(amtInput);
+
+          const tgtGroup = document.createElement("div");
+          tgtGroup.className = "vital-input-group";
+          tgtGroup.innerHTML = `<label>Alvo da Cura</label>`;
+          const tgtSelect = document.createElement("select");
+          tgtSelect.className = "login-input";
+          tgtSelect.style.padding = "9px 10px";
+          tgtSelect.style.fontSize = "12.5px";
+          tgtSelect.innerHTML = `
+            <option value="ally">Aliado (anunciar no Feed)</option>
+            <option value="self">Em si mesmo (aplicar na Saúde)</option>
+          `;
+          tgtGroup.appendChild(tgtSelect);
+
+          grid.appendChild(amtGroup);
+          grid.appendChild(tgtGroup);
+          box.appendChild(grid);
+
+          openModal({
+            iconHtml: ICONS[group.iconKey] || ICONS.star,
+            category: group.title,
+            title: power.name,
+            badges: [
+              { label: "Custo", value: `${power.cost} Focus` },
+              { label: "Ação", value: power.action },
+              { label: "Alcance", value: power.range }
+            ],
+            description: power.desc,
+            customEl: box,
+            actions: [
+              {
+                label: `Conjurar Cura (−${power.cost} Focus)`,
+                onClick: () => {
+                  if (c.focus < power.cost) {
+                    showToast(`Focus insuficiente (${c.focus} disponível para custo ${power.cost}).`);
+                    return;
+                  }
+                  const healVal = Math.max(1, parseInt(amtInput.value, 10) || 15);
+                  const oldFocus = c.focus;
+                  const oldSaude = c.saude;
+                  c.focus = Math.max(-c.focusMax, c.focus - power.cost);
+
+                  const isSelf = tgtSelect.value === "self";
+                  if (isSelf) {
+                    c.saude = Math.min(c.saudeMax, c.saude + healVal);
+                  }
+                  syncCharUI(charId, true);
+                  closeModal();
+
+                  logSessionEvent(
+                    "power",
+                    isSelf
+                      ? `Usou ${power.name} em si mesmo (+${c.saude - oldSaude} Saúde, −${power.cost} Focus)`
+                      : `Usou ${power.name} em aliado (+${healVal} Saúde, −${power.cost} Focus)`,
+                    isSelf
+                      ? `Saúde: ${oldSaude} → ${c.saude} | Focus: ${oldFocus} → ${c.focus}`
+                      : `Focus: ${oldFocus} → ${c.focus} | Cura anunciada para o alvo tocado.`,
+                    def.fullName
+                  );
+                  showToast(
+                    isSelf
+                      ? `${power.name}: +${c.saude - oldSaude} Saúde (−${power.cost} Focus).`
+                      : `${power.name} conjurado em aliado (+${healVal} Saúde, −${power.cost} Focus).`,
+                    () => {
+                      c.saude = oldSaude;
+                      c.focus = oldFocus;
+                      syncCharUI(charId, true);
+                    }
+                  );
+                }
+              }
+            ]
+          });
+          return;
+        }
+
+        /* CASO 4: PODERES UTILITÁRIOS / CONCENTRAÇÃO / PASSIVOS */
+        const actions = [];
+        if (power.cost > 0) {
+          actions.push({
+            label: `Usar / Conjurar (−${power.cost} Focus)`,
+            onClick: () => {
+              if (c.focus < power.cost) {
+                showToast(`Focus insuficiente (${c.focus} disponível para custo ${power.cost}).`);
+                return;
+              }
+              const oldFocus = c.focus;
+              c.focus = Math.max(-c.focusMax, c.focus - power.cost);
+              if (power.usesConcentration && c.saude > 0 && c.focus > 0) {
+                c.concentrating = true;
+                c.concentrationPower = power.name;
+              }
+              syncCharUI(charId, true);
+              closeModal();
+
+              logSessionEvent(
+                "power",
+                `Usou ${power.name} (−${power.cost} Focus)`,
+                power.usesConcentration
+                  ? `Focus: ${oldFocus} → ${c.focus} • Concentração ativada automaticamente.`
+                  : `Focus: ${oldFocus} → ${c.focus}`,
+                def.fullName
+              );
+
+              showToast(
+                power.usesConcentration
+                  ? `${power.name} ativado (−${power.cost} Focus) • Concentração ativa!`
+                  : `${power.name} ativado (−${power.cost} Focus).`,
+                () => {
+                  c.focus = oldFocus;
+                  syncCharUI(charId, true);
+                }
+              );
+            }
+          });
+        } else {
+          actions.push({
+            label: power.usesConcentration ? "Usar & Ativar Concentração" : "Usar Habilidade (Anunciar)",
+            onClick: () => {
+              let concActivated = false;
+              if (power.usesConcentration && c.saude > 0 && c.focus > 0) {
+                c.concentrating = true;
+                c.concentrationPower = power.name;
+                concActivated = true;
+                syncCharUI(charId, true);
+              }
+              logSessionEvent(
+                "power",
+                `Usou ${power.name}`,
+                `Ação: ${power.action} • Alcance: ${power.range}${concActivated ? " • Concentração ativada automaticamente." : ""}`,
+                def.fullName
+              );
+              closeModal();
+              showToast(
+                concActivated
+                  ? `${power.name} ativado • Concentração ativa!`
+                  : `${power.name} anunciado para a mesa!`
+              );
+            }
+          });
+        }
+
+        openModal({
+          iconHtml: ICONS[group.iconKey] || ICONS.star,
+          category: group.title,
+          title: power.name,
+          badges: [
+            { label: "Custo", value: power.cost > 0 ? `${power.cost} Focus` : "Sem custo" },
+            { label: "Ação", value: power.action },
+            { label: "Alcance", value: power.range }
+          ],
+          description: power.desc,
+          actions
+        });
+      }
+
+      function openVitalModal(type) {
+        const charId = state.activeCharId;
+        const def = getActiveCharDef();
+        const c = getActiveCharState();
+        const isSaude = type === "saude";
+        const maxKey = isSaude ? "saudeMax" : "focusMax";
+        const label = isSaude ? "SAÚDE" : "FOCUS";
+        const initialVal = c[type];
+        const desc = isSaude
+          ? "Integridade física do personagem (permite valores negativos até −Saúde Máxima). Saúde ≤ 0 deixa Inconsciente e encerra Concentração; ≤ −Máxima causa Morte."
+          : "Energia usada em poderes e resistência mental (permite valores negativos até −Focus Máximo). Focus ≤ 0 deixa Desmoralizado e encerra Concentração; ≤ −Máximo deixa Estilhaçado.";
+
+        const editor = document.createElement("div");
+        editor.className = "vital-editor";
+
+        const gaugeWrap = document.createElement("div");
+        gaugeWrap.className = "vital-modal-gauge";
+        const gaugeFill = document.createElement("div");
+        gaugeFill.className = "vital-modal-gauge-fill";
+        const gaugeLabel = document.createElement("div");
+        gaugeLabel.className = "vital-modal-gauge-label";
+        gaugeWrap.appendChild(gaugeFill);
+        gaugeWrap.appendChild(gaugeLabel);
+        editor.appendChild(gaugeWrap);
+
+        function refreshModalGauge() {
+          const safeMax = Math.max(1, c[maxKey]);
+          const pct = Math.max(0, Math.min(100, Math.round((c[type] / safeMax) * 100)));
+          gaugeFill.style.width = `${pct}%`;
+          const condTag =
+            c[type] <= -safeMax
+              ? isSaude
+                ? " • MORTO"
+                : " • ESTILHAÇADO"
+              : c[type] <= 0
+                ? isSaude
+                  ? " • INCONSCIENTE"
+                  : " • DESMORALIZADO"
+                : "";
+          gaugeLabel.textContent = `${c[type]} / ${c[maxKey]} (${pct}%)${condTag}`;
+        }
+
+        const grid = document.createElement("div");
+        grid.className = "vital-inputs-grid";
+
+        const curGroup = document.createElement("div");
+        curGroup.className = "vital-input-group";
+        curGroup.innerHTML = `<label>Atual (mín: −${c[maxKey]})</label>`;
+        const curInput = document.createElement("input");
+        curInput.type = "number";
+        curInput.className = "vital-editor-input";
+        curInput.value = c[type];
+        curInput.addEventListener("change", () => {
+          const v = parseInt(curInput.value, 10);
+          if (!isNaN(v)) {
+            const old = c[type];
+            c[type] = Math.max(-c[maxKey], v);
+            curInput.value = c[type];
+            if (old !== c[type]) {
+              const diff = c[type] - old;
+              logSessionEvent(
+                "vital",
+                `${label}: ${old} → ${c[type]} (${diff > 0 ? "+" : ""}${diff})`,
+                `Máximo: ${c[maxKey]}`,
+                def.fullName
+              );
+            }
+            syncCharUI(charId, true);
+            refreshModalGauge();
+          }
+        });
+        curGroup.appendChild(curInput);
+
+        const maxGroup = document.createElement("div");
+        maxGroup.className = "vital-input-group";
+        maxGroup.innerHTML = `<label>Máximo</label>`;
+        const maxInput = document.createElement("input");
+        maxInput.type = "number";
+        maxInput.className = "vital-editor-input";
+        maxInput.value = c[maxKey];
+        maxInput.addEventListener("change", () => {
+          const v = parseInt(maxInput.value, 10);
+          if (!isNaN(v)) {
+            c[maxKey] = Math.max(1, v);
+            syncCharUI(charId, true);
+            refreshModalGauge();
+          }
+        });
+        maxGroup.appendChild(maxInput);
+
+        grid.appendChild(curGroup);
+        grid.appendChild(maxGroup);
+        editor.appendChild(grid);
+
+        const quickRow = document.createElement("div");
+        quickRow.className = "vital-quick-btns";
+        [-10, -5, -1, 1, 5, 10].forEach((delta) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "quick-btn";
+          btn.textContent = delta > 0 ? `+${delta}` : `${delta}`;
+          btn.addEventListener("click", () => {
+            const old = c[type];
+            c[type] = Math.max(-c[maxKey], c[type] + delta);
+            curInput.value = c[type];
+            if (old !== c[type]) {
+              logSessionEvent(
+                "vital",
+                `${label}: ${old} → ${c[type]} (${delta > 0 ? "+" : ""}${delta})`,
+                "Ajuste via painel de recurso",
+                def.fullName
+              );
+            }
+            syncCharUI(charId, true);
+            refreshModalGauge();
+          });
+          quickRow.appendChild(btn);
+        });
+        editor.appendChild(quickRow);
+        refreshModalGauge();
+
+        openModal({
+          iconHtml: ICONS.star,
+          category: "Controle de Recurso",
+          title: label,
+          badges: [{ label: "Valor Inicial", value: `${initialVal} / ${c[maxKey]}` }],
+          description: desc,
+          customEl: editor,
+          actions: [
+            {
+              label: `Restaurar para Máximo (${c[maxKey]})`,
+              onClick: () => {
+                const old = c[type];
+                c[type] = c[maxKey];
+                curInput.value = c[type];
+                logSessionEvent(
+                  "vital",
+                  `${label} restaurado: ${old} → ${c[type]}`,
+                  "Recuperação completa",
+                  def.fullName
+                );
+                syncCharUI(charId, true);
+                refreshModalGauge();
+                showToast(`${label} restaurado para ${c[type]}.`);
+              }
+            }
+          ]
+        });
+      }
+
+      /* ==========================================================================
+         15. CONTROLES DO ESCUDO DO MESTRE & EVENTOS GERAIS
+         ========================================================================== */
+      document.querySelectorAll("#gmFeedFilters .gm-filter-pill").forEach((pill) => {
+        pill.addEventListener("click", () => {
+          state.feedFilter = pill.dataset.feedFilter;
+          document.querySelectorAll("#gmFeedFilters .gm-filter-pill").forEach((p) => {
+            p.classList.toggle("active", p === pill);
+          });
+          renderGmFeed();
+        });
+      });
+
+      gmClearFeedBtn.addEventListener("click", async () => {
+        if (cloud.ready && cloud.user && cloud.db && cloud.fs) {
+          const toDelete = [...state.feedLogs];
+          for (const item of toDelete) {
+            try {
+              await cloud.fs.deleteDoc(getCloudDoc("session_logs", item.id));
+            } catch (e) {}
+          }
+        }
+        state.feedLogs = [];
+        renderGmFeed();
+        showToast("Feed limpo.");
+      });
+
+      gmSecretRollBtn.addEventListener("click", () => {
+        const res = roll3d6WithMode(0, "normal");
+        gmSecretRollResult.innerHTML = `Oculto: <strong style="color:var(--accent-bright);">${res.total}</strong> [${res.d1}, ${res.isFantastic ? "M(6)" : res.marvel}, ${res.d3}]${res.isFantastic ? " ★" : ""}`;
+      });
+
+      document.querySelectorAll("#gmTabs .gm-tab-btn").forEach((tabBtn) => {
+        tabBtn.addEventListener("click", () => {
+          const tab = tabBtn.dataset.gmTab;
+          document.querySelectorAll("#gmTabs .gm-tab-btn").forEach((b) => {
+            b.classList.toggle("active", b === tabBtn);
+          });
+          document.getElementById("gmTabInit").classList.toggle("view-hidden", tab !== "init");
+          document.getElementById("gmTabRef").classList.toggle("view-hidden", tab !== "ref");
+          document.getElementById("gmTabNotes").classList.toggle("view-hidden", tab !== "notes");
+          const bestiaryTab = document.getElementById("gmTabBestiary");
+          if (bestiaryTab) bestiaryTab.classList.toggle("view-hidden", tab !== "bestiary");
+        });
+      });
+
+      gmAddInitBtn.addEventListener("click", () => {
+        const name = (gmInitNameInput.value || "").trim();
+        if (!name) return;
+        const init = parseInt(gmInitValInput.value, 10) || 10;
+        const hp = parseInt(gmInitHpInput.value, 10) || 50;
+        state.gmInitiative.push({
+          id: `init_${Date.now()}`,
+          name,
+          init,
+          hp
+        });
+        gmInitNameInput.value = "";
+        renderGmInitiative();
+        pushGmStateToCloud();
+      });
+
+      gmRoundMinus.addEventListener("click", () => {
+        state.gmRound = Math.max(1, state.gmRound - 1);
+        renderGmInitiative();
+        pushGmStateToCloud();
+      });
+
+      gmRoundPlus.addEventListener("click", () => {
+        state.gmRound += 1;
+        renderGmInitiative();
+        pushGmStateToCloud();
+      });
+
+      gmNextTurnBtn.addEventListener("click", () => {
+        if (!state.gmInitiative.length) return;
+        state.gmTurnIndex += 1;
+        if (state.gmTurnIndex >= state.gmInitiative.length) {
+          state.gmTurnIndex = 0;
+          state.gmRound += 1;
+        }
+        renderGmInitiative();
+        pushGmStateToCloud();
+      });
+
+      gmNotesTextarea.addEventListener("input", () => {
+        state.gmNotes = gmNotesTextarea.value;
+        if (state.notesSaveTimer) clearTimeout(state.notesSaveTimer);
+        state.notesSaveTimer = setTimeout(() => {
+          pushGmStateToCloud();
+        }, 900);
+      });
+
+      gmSaveAccessBtn.addEventListener("click", () => {
+        state.gmNotes = gmNotesTextarea.value;
+        const newLokiPin = (gmPlayerPinInput.value || "").trim();
+        const newCiclopePin = (gmPinCiclopeInput.value || "").trim();
+        const newWandaPin = (gmPinWandaInput.value || "").trim();
+        const newGmPin = (gmPinInput.value || "").trim();
+        if (newLokiPin) state.pinPlayerLoki = newLokiPin;
+        if (newCiclopePin) state.pinPlayerCiclope = newCiclopePin;
+        if (newWandaPin) state.pinPlayerWanda = newWandaPin;
+        if (newGmPin) state.pinGM = newGmPin;
+        pushGmStateToCloud();
+        showToast("Notas e chaves de acesso sincronizadas!");
+      });
+
+      document.querySelectorAll(".attr-col-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const info = COLUMN_INFO[btn.dataset.colInfo];
+          if (!info) return;
+          openModal({
+            iconHtml: ICONS.star,
+            category: "Regra da Tabela",
+            title: info.title,
+            description: info.desc
+          });
+        });
+      });
+
+      saudeBox.addEventListener("click", () => openVitalModal("saude"));
+      saudeBox.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          openVitalModal("saude");
+        }
+      });
+
+      focusBox.addEventListener("click", () => openVitalModal("focus"));
+      focusBox.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          openVitalModal("focus");
+        }
+      });
+
+      document.querySelectorAll(".vital-nudge").forEach((btn) => {
+        btn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          const charId = state.activeCharId;
+          const def = getActiveCharDef();
+          const c = getActiveCharState();
+          const type = btn.dataset.nudge;
+          const delta = parseInt(btn.dataset.delta, 10) || 0;
+          const minBound = type === "saude" ? -c.saudeMax : -c.focusMax;
+          const old = c[type];
+          c[type] = Math.max(minBound, c[type] + delta);
+          if (old !== c[type]) {
+            const label = type === "saude" ? "SAÚDE" : "FOCUS";
+            logSessionEvent(
+              "vital",
+              `${label}: ${old} → ${c[type]} (${delta > 0 ? "+" : ""}${delta})`,
+              "Ajuste rápido na ficha",
+              def.fullName
+            );
+          }
+          syncCharUI(charId, true);
+        });
+      });
+
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") {
+          closeModal();
+          hidePopover(true);
+        }
+      });
+
+      window.addEventListener("resize", updateStageScale);
+
+      /* ==========================================================================
+         15b. PONTE PARA OS MÓDULOS DA MESA TÁTICA E DO BESTIÁRIO (js/battlemap.js, js/bestiary.js)
+         ========================================================================== */
+      function emitCoreEvent(name, detail = {}) {
+        try {
+          document.dispatchEvent(new CustomEvent(`grimorio:${name}`, { detail }));
+        } catch (e) {}
+      }
+
+      function escapeHtml(value) {
+        return String(value == null ? "" : value)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#39;");
+      }
+
+      function getCurrentTurnEntry() {
+        const sorted = [...state.gmInitiative].sort((a, b) => (b.init || 0) - (a.init || 0));
+        if (!sorted.length) return null;
+        return sorted[state.gmTurnIndex % sorted.length] || null;
+      }
+
+      window.Grimorio = {
+        CHARACTERS,
+        CHARACTER_IDS,
+        ICONS,
+        charStates,
+        state,
+        cloud,
+        resolvedAssets,
+        calculateDamage,
+        roll3d6WithMode,
+        renderDamageCardHtml,
+        getCharConditions,
+        openModal,
+        closeModal,
+        showToast,
+        showView,
+        logSessionEvent,
+        syncCharUI,
+        renderGmInitiative,
+        pushGmStateToCloud,
+        pushPresenceToCloud,
+        openCharacterSheet,
+        getCloudDoc,
+        getCloudCollection,
+        getCurrentTurnEntry,
+        escapeHtml,
+        isCloudReady: () => Boolean(cloud.ready && cloud.user && cloud.db && cloud.fs)
+      };
+
+      /* ==========================================================================
+         16. INICIALIZAÇÃO SEGURA
+         ========================================================================== */
+      buildMenuRoster();
+      buildGmPartyCards();
+      renderActiveSheet();
+      CHARACTER_IDS.forEach((charId) => syncCharUI(charId, false));
+      renderGmOnlineUsers();
+      renderGmFeed();
+      renderGmInitiative();
+      autoLoadAssets();
+      showView("login");
+      initCloudSync();
+    })();

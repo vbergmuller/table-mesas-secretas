@@ -1,0 +1,698 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Grimório de Personagens — Mesa RPG Online</title>
+
+  <!-- Fontes de apoio: Cinzel (fallback fiel e suporte ao Ç) e Inter (UI/leitura) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;500;600;700&family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <!-- OptimusPrinceps via CDN (fallback automático caso não haja .ttf local) -->
+  <link href="https://fonts.cdnfonts.com/css/optimus-princeps" rel="stylesheet" />
+  <link rel="stylesheet" href="./style.css" />
+  <link rel="stylesheet" href="./css/tactical.css" />
+  <link rel="stylesheet" href="./css/board.css" />
+</head>
+<body>
+  <div class="stage-viewport" id="stageViewport">
+    <div class="stage-scaler" id="stageScaler">
+      <!-- ====================================================================
+           TELA DE LOGIN (ACESSO DE JOGADORES & MESTRE EM TEMPO REAL)
+           ==================================================================== -->
+      <section class="login-stage" id="loginStage" aria-label="Login do Grimório RPG">
+        <div class="login-hero">
+          <div>
+            <div class="menu-eyebrow">MESA INTERATIVA ONLINE • TEMPO REAL</div>
+            <h1 class="login-hero-title">GRIMÓRIO DE<br />PERSONAGENS</h1>
+            <p class="login-hero-desc">
+              Acesse sua ficha interativa ou abra o Escudo do Mestre. Todas as rolagens 3d6,
+              cálculos automáticos de dano (d616), gastos de Saúde/Focus, poderes e Concentração são transmitidos ao vivo.
+            </p>
+            <div class="login-feature-list">
+              <div class="login-feature-item">
+                <span>✦</span>
+                <span><strong>Jogadores:</strong> acessam diretamente sua própria ficha com rolador 3d6, dano automático, reservatórios vivos e Concentração.</span>
+              </div>
+              <div class="login-feature-item">
+                <span>⚔</span>
+                <span><strong>Mestre:</strong> visualiza todas as fichas, vê quem está online agora, acompanha o Feed de ataques/danos ao vivo e edita recursos em tempo real.</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="login-conn-box">
+            <div class="login-conn-top">
+              <span class="conn-pill" id="loginConnBadge">
+                <span class="conn-dot local" id="loginConnDot"></span>
+                <span id="loginConnText">Conectando à sala em tempo real...</span>
+              </span>
+              <span style="color: var(--text-muted); font-size: 10.5px;">SALA COMPARTILHADA</span>
+            </div>
+            <div class="login-uid-line" id="loginUserIdDisplay">ID da Sessão: aguardando autenticação...</div>
+          </div>
+        </div>
+
+        <form class="login-panel" id="loginForm" novalidate>
+          <div>
+            <div class="menu-eyebrow" style="margin-bottom: 4px;">AUTENTICAÇÃO DA MESA</div>
+            <h2 class="login-panel-title">ESCOLHA SEU ACESSO</h2>
+          </div>
+
+          <div class="login-roles-grid" id="loginRolesGrid">
+            <button type="button" class="role-option-btn selected" data-role="player_loki">
+              <span class="role-option-tag">JOGADOR • SLOT 01</span>
+              <span class="role-option-name">LOKI LAUFEYSON</span>
+              <span class="role-option-sub">Acesso à própria ficha</span>
+            </button>
+
+            <button type="button" class="role-option-btn" data-role="player_ciclope">
+              <span class="role-option-tag">JOGADOR • SLOT 02</span>
+              <span class="role-option-name">CICLOPE</span>
+              <span class="role-option-sub">Scott Summers • Própria ficha</span>
+            </button>
+
+            <button type="button" class="role-option-btn" data-role="player_wanda">
+              <span class="role-option-tag">JOGADOR • SLOT 03</span>
+              <span class="role-option-name">FEITICEIRA ESCARLATE</span>
+              <span class="role-option-sub">Wanda Maximoff • Própria ficha</span>
+            </button>
+
+            <button type="button" class="role-option-btn" data-role="gm">
+              <span class="role-option-tag">ADMINISTRAÇÃO</span>
+              <span class="role-option-name">MESTRE (GM)</span>
+              <span class="role-option-sub">Todas as fichas + Escudo</span>
+            </button>
+
+            <button type="button" class="role-option-btn span-full" disabled>
+              <span class="role-option-tag">SLOTS 04 – 05 • EM BREVE</span>
+              <span class="role-option-sub">Novos jogadores do grupo</span>
+            </button>
+          </div>
+
+          <div class="login-field-group">
+            <label for="loginNameInput">Seu Nome na Mesa (exibido no feed)</label>
+            <input type="text" id="loginNameInput" class="login-input" placeholder="Ex: Jogador do Loki, Wanda ou Mestre" maxlength="28" />
+          </div>
+
+          <div class="login-field-group">
+            <label for="loginPinInput">Chave de Acesso</label>
+            <input type="password" id="loginPinInput" class="login-input" placeholder="Digite a chave de acesso" autocomplete="off" />
+          </div>
+
+          <div class="login-hint-bar" id="loginHintBar">
+            Chaves padrão — Loki: <code>LOKI</code> &nbsp;|&nbsp; Ciclope: <code>CICLOPE</code> &nbsp;|&nbsp; Wanda: <code>WANDA</code> &nbsp;|&nbsp; Mestre: <code>MESTRE2026</code>
+            <br />O Mestre pode alterar essas chaves a qualquer momento no Escudo do Mestre.
+          </div>
+
+          <div class="login-error-msg" id="loginErrorMsg" role="alert"></div>
+
+          <button type="submit" class="login-submit-btn" id="loginSubmitBtn">
+            ENTRAR NA MESA ✦
+          </button>
+        </form>
+      </section>
+
+      <!-- ====================================================================
+           MENU PRINCIPAL DE FICHAS (5 SLOTS)
+           ==================================================================== -->
+      <section class="menu-stage view-hidden" id="menuStage" aria-label="Menu Principal de Fichas">
+        <header class="menu-header">
+          <div>
+            <div class="menu-eyebrow" id="menuEyebrow">SISTEMA DE FICHAS INTERATIVAS</div>
+            <h1 class="menu-title">GRIMÓRIO DE PERSONAGENS</h1>
+          </div>
+          <div class="menu-header-actions">
+            <div class="menu-status-pill">
+              <span class="menu-status-dot" aria-hidden="true"></span>
+              <span id="menuStatusText">3 / 5 FICHAS DISPONÍVEIS</span>
+            </div>
+            <button type="button" class="menu-gm-btn map-nav-btn" id="openMapFromMenuBtn">
+              <span aria-hidden="true">▦</span>
+              <span>Mesa Tática</span>
+            </button>
+            <button type="button" class="menu-gm-btn map-nav-btn" id="openBoardFromMenuBtn">
+              <span aria-hidden="true">▤</span>
+              <span>Mural</span>
+            </button>
+            <button type="button" class="menu-gm-btn view-hidden" id="openGmFromMenuBtn">
+              <span aria-hidden="true">⚔</span>
+              <span>Escudo do Mestre</span>
+            </button>
+            <button type="button" class="menu-logout-btn" id="menuLogoutBtn">Trocar Login</button>
+          </div>
+        </header>
+
+        <div class="glow-bar" aria-hidden="true"></div>
+
+        <div class="roster-grid" id="rosterGrid"></div>
+
+        <div class="glow-bar" aria-hidden="true"></div>
+
+        <footer class="menu-footer">
+          <span>Selecione um personagem liberado para abrir sua ficha interativa.</span>
+          <span>Novas fichas do grupo serão adicionadas neste painel.</span>
+        </footer>
+      </section>
+
+      <!-- ====================================================================
+           FICHA INTERATIVA DO PERSONAGEM (LOKI / CICLOPE / WANDA)
+           ==================================================================== -->
+      <main class="sheet-stage view-hidden" id="sheetStage" data-char="loki">
+        <!-- COLUNA ESQUERDA: VITRAL + RETRATO DO PERSONAGEM -->
+        <aside class="left-column">
+          <div class="portrait-stage" id="portraitStage">
+            <div id="portraitSvgContainer" class="portrait-svg"></div>
+            <img id="portraitCustomImg" class="portrait-custom-img" alt="Arte do personagem" />
+          </div>
+        </aside>
+
+        <!-- DIVISOR METÁLICO VERTICAL -->
+        <div class="metal-divider" aria-hidden="true"></div>
+
+        <!-- COLUNA DIREITA: DADOS, ATRIBUTOS E HABILIDADES -->
+        <section class="right-column">
+          <header class="sheet-header">
+            <div class="identity-block">
+              <div class="char-name-row">
+                <h1 class="char-first-name" id="sheetFirstName">LOKI</h1>
+                <span class="char-last-name" id="sheetLastName">LAUFEYSON</span>
+                <span class="sheet-rank-pill" id="sheetRankPill">RANK 4</span>
+              </div>
+              <div class="glow-bar" aria-hidden="true"></div>
+              <!-- TRAÇOS ✦ RÓTULOS ✦ CONCENTRAÇÃO -->
+              <nav class="traits-row" aria-label="Traços, Rótulos e Concentração do personagem">
+                <button type="button" class="trait-btn" id="btnTracos" data-popover="tracos" aria-expanded="false">
+                  <span>TRA<span class="cedilha-fix">Ç</span>OS</span>
+                  <span class="trait-chevron" aria-hidden="true">▾</span>
+                </button>
+                <span class="trait-star" aria-hidden="true">✦</span>
+                <button type="button" class="trait-btn" id="btnRotulos" data-popover="rotulos" aria-expanded="false">
+                  <span>RÓTULOS</span>
+                  <span class="trait-chevron" aria-hidden="true">▾</span>
+                </button>
+                <span class="trait-star" aria-hidden="true">✦</span>
+                <button type="button" class="conc-btn" id="btnConcentracao" title="Gerenciar Concentração e realizar teste de manutenção">
+                  <span class="conc-dot" aria-hidden="true"></span>
+                  <span id="concBtnLabel">CONCENTRA<span class="cedilha-fix">Ç</span>ÃO</span>
+                </button>
+                <div class="sheet-cond-bar" id="sheetCondBar"></div>
+
+                <!-- CARD FLUTUANTE DE TRAÇOS / RÓTULOS -->
+                <div class="floating-card" id="floatingCard" role="dialog" aria-label="Detalhes de Traços e Rótulos">
+                  <div class="fc-header">
+                    <div class="fc-title-wrap">
+                      <span class="fc-eyebrow" id="fcEyebrow">CARACTERÍSTICAS MECÂNICAS</span>
+                      <h2 class="fc-title" id="fcTitle">TRA<span class="cedilha-fix">Ç</span>OS</h2>
+                    </div>
+                    <div class="fc-header-right">
+                      <span class="fc-pin-badge" id="fcPinBadge">Passe o mouse ou clique</span>
+                      <button type="button" class="fc-close-btn" id="fcCloseBtn" aria-label="Fechar card">×</button>
+                    </div>
+                  </div>
+                  <div class="fc-body" id="fcBody"></div>
+                </div>
+              </nav>
+            </div>
+
+            <!-- SAÚDE & FOCUS COM RESERVATÓRIO ESMERALDA ANIMADO -->
+            <div class="vitals-group">
+              <div class="vital-box vital-saude state-healthy" id="saudeBox" role="button" tabindex="0" title="Clique para editar Saúde • Use − / + para ajuste rápido">
+                <div class="vital-header">SAÚDE</div>
+                <div class="vital-body">
+                  <div class="vital-vessel" aria-hidden="true">
+                    <div class="vital-ghost-fill" id="saudeGhostFill"></div>
+                    <div class="vital-liquid-fill" id="saudeLiquidFill">
+                      <div class="vital-motes"></div>
+                    </div>
+                  </div>
+                  <div class="vital-ticks" aria-hidden="true"></div>
+                  <button type="button" class="vital-nudge minus" data-nudge="saude" data-delta="-5" title="-5 Saúde" aria-label="Diminuir 5 de Saúde">−</button>
+                  <div class="vital-readout">
+                    <span class="vital-value" id="displaySaude">90</span>
+                    <span class="vital-max-sub" id="displaySaudeMax">/ 90</span>
+                  </div>
+                  <button type="button" class="vital-nudge plus" data-nudge="saude" data-delta="5" title="+5 Saúde" aria-label="Aumentar 5 de Saúde">+</button>
+                </div>
+                <div class="vital-bottom-bar" aria-hidden="true">
+                  <div class="vital-bottom-fill" id="saudeBottomFill"></div>
+                  <div class="vital-bottom-segments"></div>
+                </div>
+              </div>
+
+              <div class="vital-box vital-focus state-healthy" id="focusBox" role="button" tabindex="0" title="Clique para editar Focus • Use − / + para ajuste rápido">
+                <div class="vital-header">FOCUS</div>
+                <div class="vital-body">
+                  <div class="vital-vessel" aria-hidden="true">
+                    <div class="vital-ghost-fill" id="focusGhostFill"></div>
+                    <div class="vital-liquid-fill" id="focusLiquidFill">
+                      <div class="vital-motes"></div>
+                    </div>
+                  </div>
+                  <div class="vital-ticks" aria-hidden="true"></div>
+                  <button type="button" class="vital-nudge minus" data-nudge="focus" data-delta="-5" title="-5 Focus" aria-label="Diminuir 5 de Focus">−</button>
+                  <div class="vital-readout">
+                    <span class="vital-value" id="displayFocus">180</span>
+                    <span class="vital-max-sub" id="displayFocusMax">/ 180</span>
+                  </div>
+                  <button type="button" class="vital-nudge plus" data-nudge="focus" data-delta="5" title="+5 Focus" aria-label="Aumentar 5 de Focus">+</button>
+                </div>
+                <div class="vital-bottom-bar" aria-hidden="true">
+                  <div class="vital-bottom-fill" id="focusBottomFill"></div>
+                  <div class="vital-bottom-segments"></div>
+                </div>
+              </div>
+            </div>
+          </header>
+
+          <!-- CORPO DA FICHA: ATRIBUTOS À ESQUERDA + HABILIDADES À DIREITA -->
+          <div class="sheet-body">
+            <section class="attributes-panel" aria-label="Tabela de Atributos">
+              <div class="attr-headers">
+                <button type="button" class="attr-col-btn" data-col-info="habilidade">HABILIDADE</button>
+                <button type="button" class="attr-col-btn" data-col-info="defesa">DEFESA</button>
+                <button type="button" class="attr-col-btn" data-col-info="foraCombate">FORA DE<br />COMBATE</button>
+              </div>
+              <div class="attr-table-frame">
+                <div class="attr-rows" id="attrRowsContainer"></div>
+              </div>
+            </section>
+
+            <section class="powers-box" aria-label="Lista de Habilidades">
+              <div class="powers-header">HABILIDADES</div>
+              <div class="powers-scroll" id="powersContainer"></div>
+            </section>
+          </div>
+        </section>
+      </main>
+
+      <!-- ====================================================================
+           ESCUDO DO MESTRE (EXCLUSIVO DO MESTRE — TEMPO REAL)
+           ==================================================================== -->
+      <section class="gm-stage view-hidden" id="gmStage" aria-label="Escudo do Mestre">
+        <header class="gm-header">
+          <div>
+            <div class="menu-eyebrow">CONTROLE DA CAMPANHA • AO VIVO</div>
+            <h1 class="gm-title">ESCUDO DO MESTRE</h1>
+          </div>
+
+          <div class="gm-header-controls">
+            <div class="gm-live-pill" id="gmLivePill">
+              <span class="conn-dot local" id="gmConnDot"></span>
+              <span id="gmConnText">OFFLINE</span>
+            </div>
+            <div class="gm-round-widget">
+              <span>RODADA</span>
+              <button type="button" id="gmRoundMinus" aria-label="Rodada anterior">−</button>
+              <strong id="gmRoundNum" style="min-width: 18px; text-align: center;">1</strong>
+              <button type="button" id="gmRoundPlus" aria-label="Próxima rodada">+</button>
+            </div>
+            <button type="button" class="menu-gm-btn" id="gmNextTurnBtn">Próximo Turno ▸</button>
+            <button type="button" class="menu-gm-btn map-nav-btn" id="gmOpenMapBtn">▦ Mesa Tática</button>
+            <button type="button" class="menu-gm-btn map-nav-btn" id="gmOpenBoardBtn">▤ Mural</button>
+            <button type="button" class="menu-logout-btn" id="gmBackToMenuBtn">Ver Fichas</button>
+            <button type="button" class="menu-logout-btn" id="gmLogoutBtn">Sair</button>
+          </div>
+        </header>
+
+        <div class="glow-bar" aria-hidden="true"></div>
+
+        <div class="gm-columns">
+          <!-- COLUNA 1: ONLINE AGORA + MONITOR DO GRUPO -->
+          <div class="gm-panel">
+            <div class="gm-panel-head">
+              <h2>GRUPO EM TEMPO REAL</h2>
+              <span id="gmActiveCountBadge" style="font-family: var(--font-ui); font-size: 10.5px; color: var(--accent-bright);">3 / 5 ATIVOS</span>
+            </div>
+
+            <!-- PRESENÇA AO VIVO: QUEM ESTÁ COM O SITE ABERTO AGORA -->
+            <div class="gm-online-box">
+              <div class="gm-online-head">
+                <span>✦ ONLINE NO SITE AGORA</span>
+                <span id="gmOnlineCountText">0 conectados</span>
+              </div>
+              <div class="gm-online-list" id="gmOnlineList"></div>
+            </div>
+
+            <div class="gm-panel-body" id="gmPartyList"></div>
+          </div>
+
+          <!-- COLUNA 2: FEED AO VIVO DE AÇÕES & ROLAGENS -->
+          <div class="gm-panel">
+            <div class="gm-panel-head">
+              <h2>FEED AO VIVO DA MESA</h2>
+              <button type="button" class="small-btn" id="gmClearFeedBtn" style="padding: 4px 8px; font-size: 10.5px;">Limpar</button>
+            </div>
+            <div class="gm-filter-row" id="gmFeedFilters">
+              <button type="button" class="gm-filter-pill active" data-feed-filter="all">Tudo</button>
+              <button type="button" class="gm-filter-pill" data-feed-filter="roll">Dados</button>
+              <button type="button" class="gm-filter-pill" data-feed-filter="vital">Saúde/Focus</button>
+              <button type="button" class="gm-filter-pill" data-feed-filter="concentration">Concentração</button>
+              <button type="button" class="gm-filter-pill" data-feed-filter="power">Poderes</button>
+            </div>
+            <div class="gm-panel-body" id="gmFeedList"></div>
+            <div class="gm-secret-roller">
+              <div class="gm-secret-result" id="gmSecretRollResult">Rolagem oculta (só o Mestre vê)</div>
+              <button type="button" class="small-btn" id="gmSecretRollBtn">🎲 3d6 Oculto</button>
+            </div>
+          </div>
+
+          <!-- COLUNA 3: FERRAMENTAS DO MESTRE (INICIATIVA, REFERÊNCIA, NOTAS) -->
+          <div class="gm-panel">
+            <div class="gm-tabs" id="gmTabs">
+              <button type="button" class="gm-tab-btn active" data-gm-tab="init">Iniciativa</button>
+              <button type="button" class="gm-tab-btn" data-gm-tab="ref">Regras</button>
+              <button type="button" class="gm-tab-btn" data-gm-tab="notes">Notas &amp; Acesso</button>
+              <button type="button" class="gm-tab-btn" data-gm-tab="bestiary">Bestiário</button>
+            </div>
+
+            <!-- ABA 1: INICIATIVA -->
+            <div class="gm-panel-body" id="gmTabInit">
+              <div class="init-form">
+                <input type="text" id="gmInitNameInput" class="init-input" placeholder="Nome / NPC" />
+                <input type="number" id="gmInitValInput" class="init-input" placeholder="Init" value="12" />
+                <input type="number" id="gmInitHpInput" class="init-input" placeholder="HP" value="60" />
+                <button type="button" class="small-btn" id="gmAddInitBtn">+</button>
+              </div>
+              <div id="gmInitList" style="display: flex; flex-direction: column; gap: 6px;"></div>
+            </div>
+
+            <!-- ABA 2: ESCUDO DE REFERÊNCIA RÁPIDA -->
+            <div class="gm-panel-body view-hidden" id="gmTabRef">
+              <div class="ref-card">
+                <h4>Cálculo de Dano (d616)</h4>
+                • <strong>Regular:</strong> (dM × M<sub>efetivo</sub>) + B<sub>dano</sub><br />
+                • <strong>M<sub>efetivo</sub>:</strong> (Rank + Maior Bônus) − DR do alvo.<br />
+                • <strong>DR ≥ Mult.:</strong> dano total bloqueado = <strong>0</strong>.<br />
+                • <strong>Fantástico (dM = 1):</strong> vale <strong>6</strong> e <strong>dobra</strong> o dano total (ou dano cheio em poderes de área).<br />
+                • <strong>Focus Extra:</strong> +1 no B<sub>dano</sub> a cada 2 Focus.
+              </div>
+              <div class="ref-card">
+                <h4>Condições de Saúde &amp; Focus</h4>
+                • <strong>Saúde ≤ 0:</strong> Inconsciente (encerra Concentração).<br />
+                • <strong>Saúde ≤ −Máx:</strong> Morto.<br />
+                • <strong>Focus ≤ 0:</strong> Desmoralizado (encerra Concentração + Trouble).<br />
+                • <strong>Focus ≤ −Máx:</strong> Estilhaçado.
+              </div>
+              <div class="ref-card">
+                <h4>Números-Alvo (NA / TN)</h4>
+                • <strong>Fácil:</strong> 6 &nbsp;|&nbsp; <strong>Rotineiro:</strong> 10<br />
+                • <strong>Desafiador:</strong> 14 &nbsp;|&nbsp; <strong>Difícil:</strong> 18<br />
+                • <strong>Heroico:</strong> 22 &nbsp;|&nbsp; <strong>Impossível:</strong> 26
+              </div>
+              <div class="ref-card">
+                <h4>Edge &amp; Trouble / Concentração</h4>
+                • <strong>Edge:</strong> rerrola o menor dado; <strong>Trouble:</strong> rerrola o maior.<br />
+                • Ao sofrer dano concentrado: teste contra <strong>NA 10</strong> (ou metade do dano).
+              </div>
+            </div>
+
+            <!-- ABA 3: NOTAS DO MESTRE & CHAVES DE LOGIN -->
+            <div class="gm-panel-body view-hidden" id="gmTabNotes">
+              <div class="gm-section-label">Anotações da Sessão (Sincronizadas)</div>
+              <textarea id="gmNotesTextarea" class="gm-notes-area" placeholder="Anote segredos da aventura, cenas, NPCs e pistas..."></textarea>
+
+              <div class="gm-section-label" style="margin-top: 4px;">Chaves de Acesso da Mesa</div>
+              <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+                <div class="login-field-group">
+                  <label for="gmPlayerPinInput">Chave Loki</label>
+                  <input type="text" id="gmPlayerPinInput" class="init-input" value="LOKI" />
+                </div>
+                <div class="login-field-group">
+                  <label for="gmPinCiclopeInput">Chave Ciclope</label>
+                  <input type="text" id="gmPinCiclopeInput" class="init-input" value="CICLOPE" />
+                </div>
+                <div class="login-field-group">
+                  <label for="gmPinWandaInput">Chave Wanda</label>
+                  <input type="text" id="gmPinWandaInput" class="init-input" value="WANDA" />
+                </div>
+                <div class="login-field-group">
+                  <label for="gmPinInput">Chave do Mestre</label>
+                  <input type="text" id="gmPinInput" class="init-input" value="MESTRE2026" />
+                </div>
+              </div>
+              <button type="button" class="small-btn" id="gmSaveAccessBtn" style="width: 100%; padding: 8px;">
+                Salvar Notas &amp; Chaves
+              </button>
+              <div class="login-uid-line" id="gmFullUserId" style="margin-top: 4px;">ID da Sessão: —</div>
+            </div>
+
+            <!-- ABA 4: BESTIÁRIO DO MESTRE (NPCs / VILÕES / ALIADOS) -->
+            <div class="gm-panel-body view-hidden" id="gmTabBestiary">
+              <div class="bst-toolbar">
+                <input type="search" id="bstSearchInput" class="init-input" placeholder="Buscar NPC..." />
+                <button type="button" class="small-btn" id="bstNewBtn">+ Novo</button>
+              </div>
+              <div class="gm-filter-row bst-filter-row" id="bstFilters">
+                <button type="button" class="gm-filter-pill active" data-bst-filter="all">Todos</button>
+                <button type="button" class="gm-filter-pill" data-bst-filter="Capanga">Capanga</button>
+                <button type="button" class="gm-filter-pill" data-bst-filter="Vilão">Vilão</button>
+                <button type="button" class="gm-filter-pill" data-bst-filter="Chefe">Chefe</button>
+                <button type="button" class="gm-filter-pill" data-bst-filter="Aliado">Aliado</button>
+              </div>
+              <div class="bst-list" id="bstList"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ====================================================================
+           MESA TÁTICA (GRID DE BATALHA COM TOKENS, MAPAS E NÉVOA DE GUERRA)
+           ==================================================================== -->
+      <section class="map-stage view-hidden" id="mapStage" aria-label="Mesa Tática">
+        <header class="map-header">
+          <div class="map-title-block">
+            <div class="menu-eyebrow" id="mapEyebrow">GRID DE BATALHA • TEMPO REAL</div>
+            <h1 class="map-title">MESA TÁTICA</h1>
+          </div>
+          <div class="map-turn-pill" id="mapTurnPill">
+            <span class="map-turn-label">RODADA <strong id="mapRoundNum">1</strong></span>
+            <span class="map-turn-sep" aria-hidden="true">✦</span>
+            <span class="map-turn-label">TURNO: <strong id="mapTurnName">—</strong></span>
+          </div>
+          <div class="map-header-actions">
+            <button type="button" class="menu-logout-btn" id="mapBackMenuBtn">← Menu</button>
+            <button type="button" class="menu-logout-btn" id="mapOpenSheetBtn">Minha Ficha</button>
+            <button type="button" class="menu-gm-btn map-nav-btn" id="mapOpenBoardBtn">▤ Mural</button>
+            <button type="button" class="menu-gm-btn view-hidden" id="mapOpenGmBtn">⚔ Escudo</button>
+          </div>
+        </header>
+
+        <div class="glow-bar" aria-hidden="true"></div>
+
+        <div class="map-body">
+          <!-- BARRA DE FERRAMENTAS TÁTICAS -->
+          <nav class="map-toolbar" id="mapToolbar" aria-label="Ferramentas da Mesa Tática">
+            <button type="button" class="map-tool-btn active" data-map-tool="move" title="Mover / Selecionar (arraste o fundo para navegar)">
+              <span class="map-tool-ico" aria-hidden="true">✜</span><span>Mover</span>
+            </button>
+            <button type="button" class="map-tool-btn" data-map-tool="ruler" title="Régua de Distância (espaços)">
+              <span class="map-tool-ico" aria-hidden="true">⟷</span><span>Régua</span>
+            </button>
+            <button type="button" class="map-tool-btn" data-map-tool="circle" title="Molde de Área: Círculo / Explosão">
+              <span class="map-tool-ico" aria-hidden="true">◎</span><span>Explosão</span>
+            </button>
+            <button type="button" class="map-tool-btn" data-map-tool="cone" title="Molde de Área: Cone">
+              <span class="map-tool-ico" aria-hidden="true">◤</span><span>Cone</span>
+            </button>
+            <button type="button" class="map-tool-btn" data-map-tool="ping" title="Ping no Mapa (todos veem)">
+              <span class="map-tool-ico" aria-hidden="true">◉</span><span>Ping</span>
+            </button>
+            <button type="button" class="map-tool-btn gm-only view-hidden" data-map-tool="fog" title="Névoa de Guerra (pincel)">
+              <span class="map-tool-ico" aria-hidden="true">☁</span><span>Névoa</span>
+            </button>
+
+            <div class="map-tool-options" id="mapToolOptions">
+              <div class="map-opt-group view-hidden" data-opt-for="circle cone">
+                <label for="mapTemplateRadius">Raio</label>
+                <input type="number" id="mapTemplateRadius" class="init-input" value="10" min="1" max="60" />
+                <span class="map-opt-hint">espaços</span>
+              </div>
+              <div class="map-opt-group view-hidden" data-opt-for="fog">
+                <button type="button" class="gm-filter-pill active" data-fog-brush="hide">Ocultar</button>
+                <button type="button" class="gm-filter-pill" data-fog-brush="reveal">Revelar</button>
+              </div>
+              <div class="map-opt-group view-hidden" data-opt-for="ruler">
+                <span class="map-opt-hint">Arraste de uma célula a outra</span>
+              </div>
+              <div class="map-opt-group view-hidden" data-opt-for="ping">
+                <span class="map-opt-hint">Clique para pulsar um sinal</span>
+              </div>
+            </div>
+          </nav>
+
+          <!-- ÁREA DO GRID (ZOOM + PAN) -->
+          <div class="map-viewport" id="mapViewport" data-tool="move">
+            <div class="map-board" id="mapBoard">
+              <div class="map-bg" id="mapBg"></div>
+              <div class="map-grid-lines" id="mapGridLines" aria-hidden="true"></div>
+              <div class="map-turn-glow view-hidden" id="mapTurnGlow" aria-hidden="true"></div>
+              <div class="map-token-layer" id="mapTokenLayer"></div>
+              <svg class="map-fog-svg" id="mapFogSvg" aria-hidden="true"></svg>
+              <svg class="map-overlay-svg" id="mapOverlaySvg" aria-hidden="true"></svg>
+            </div>
+
+            <div class="map-zoom-controls" aria-label="Zoom do mapa">
+              <button type="button" id="mapZoomInBtn" title="Aproximar">+</button>
+              <span id="mapZoomLabel">100%</span>
+              <button type="button" id="mapZoomOutBtn" title="Afastar">−</button>
+              <button type="button" id="mapZoomResetBtn" title="Enquadrar mapa">⤢</button>
+            </div>
+            <div class="map-status-line" id="mapStatusLine">Grid Tático Procedural Esmeralda • 20 × 14</div>
+          </div>
+
+          <!-- PAINEL LATERAL (TOKEN SELECIONADO / CONFIGURAÇÕES) -->
+          <aside class="map-side" id="mapSidePanel" aria-label="Painel da Mesa Tática"></aside>
+        </div>
+      </section>
+
+      <!-- ====================================================================
+           MURAL (MESA VIRTUAL DE IMAGENS, PISTAS E REFERÊNCIAS)
+           ==================================================================== -->
+      <section class="board-stage view-hidden" id="boardStage" aria-label="Mural de Imagens e Referências">
+        <header class="board-header">
+          <div class="board-title-group">
+            <div class="menu-eyebrow" id="boardEyebrow">QUADRO DE INVESTIGAÇÃO • TEMPO REAL</div>
+            <h1 class="board-title">MURAL DA MESA</h1>
+          </div>
+
+          <div class="board-tabs-wrap" aria-label="Quadros do Mural">
+            <div class="board-tabs-list" id="boardTabsList"></div>
+            <button type="button" class="small-btn accent view-hidden" id="boardAddTabBtn" title="Criar novo quadro">+ Quadro</button>
+          </div>
+
+          <div class="board-header-actions">
+            <button type="button" class="menu-logout-btn" id="boardBackMenuBtn">← Menu</button>
+            <button type="button" class="menu-gm-btn map-nav-btn" id="boardOpenMapBtn">▦ Mesa Tática</button>
+            <button type="button" class="menu-gm-btn view-hidden" id="boardOpenGmBtn">⚔ Escudo</button>
+          </div>
+        </header>
+
+        <div class="glow-bar" aria-hidden="true"></div>
+
+        <div class="board-toolbar" id="boardToolbar">
+          <div class="board-toolbar-group" id="boardCreateGroup">
+            <button type="button" class="small-btn accent" id="boardAddImageBtn">🖼 + Imagem</button>
+            <button type="button" class="small-btn accent" id="boardAddNoteBtn">✎ + Nota</button>
+            <button type="button" class="small-btn" id="boardConnectBtn" title="Clique em dois cards para ligá-los com um fio esmeralda">☍ Conectar Cards</button>
+          </div>
+
+          <div class="board-toolbar-group">
+            <button type="button" class="small-btn" id="boardPanModeBtn" title="Arrastar o quadro livremente (ou segure Espaço / botão do meio)">✋ Pan</button>
+            <div class="board-zoom-pill">
+              <button type="button" id="boardZoomOutBtn" title="Afastar">−</button>
+              <span id="boardZoomLabel">100%</span>
+              <button type="button" id="boardZoomInBtn" title="Aproximar">+</button>
+              <button type="button" id="boardZoomFitBtn" title="Resetar / Enquadrar tudo">⤢</button>
+            </div>
+          </div>
+
+          <div class="board-toolbar-group board-gm-group view-hidden" id="boardGmControls">
+            <label class="board-toggle-pill" title="Permite que jogadores criem, movam e editem cards destravados">
+              <input type="checkbox" id="boardAllowPlayersChk" checked />
+              <span>Jogadores podem editar</span>
+            </label>
+            <button type="button" class="small-btn accent view-hidden" id="boardStopSpotlightBtn">✦ Encerrar Apresentação</button>
+          </div>
+        </div>
+
+        <div class="board-viewport" id="boardViewport">
+          <div class="board-canvas" id="boardCanvas">
+            <svg class="board-links-svg" id="boardLinksSvg" aria-hidden="true"></svg>
+            <div class="board-cards-layer" id="boardCardsLayer"></div>
+          </div>
+          <div class="board-status-bar" id="boardStatusBar">Arraste os cards livremente • Duplo clique amplia</div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <!-- INDICADOR DE SESSÃO NO TOPO -->
+  <div class="session-pill view-hidden" id="sessionPill">
+    <span class="conn-dot local" id="sessionDot" aria-hidden="true"></span>
+    <span id="sessionPillText">Sessão</span>
+    <button type="button" class="session-pill-logout" id="sessionPillLogoutBtn">Sair</button>
+  </div>
+
+  <!-- DOCA DE NAVEGAÇÃO (Visível dentro da ficha) -->
+  <div class="fab-dock">
+    <!-- BOTÃO VOLTAR AO MENU PRINCIPAL -->
+    <button type="button" class="back-menu-fab view-hidden" id="backMenuBtn" aria-label="Voltar ao Menu Principal de Fichas">
+      <span aria-hidden="true">←</span>
+      <span>Menu Principal</span>
+    </button>
+
+    <!-- ATALHO PARA A MESA TÁTICA -->
+    <button type="button" class="gm-fab map-fab view-hidden" id="openMapFab" aria-label="Abrir Mesa Tática">
+      <span aria-hidden="true">▦</span>
+      <span>Mesa Tática</span>
+    </button>
+
+    <!-- ATALHO PARA O MURAL -->
+    <button type="button" class="gm-fab map-fab view-hidden" id="openBoardFab" aria-label="Abrir Mural">
+      <span aria-hidden="true">▤</span>
+      <span>Mural</span>
+    </button>
+
+    <!-- ATALHO RÁPIDO PARA O ESCUDO DO MESTRE (Visível para o Mestre dentro da ficha) -->
+    <button type="button" class="gm-fab view-hidden" id="openGmFab" aria-label="Abrir Escudo do Mestre">
+      <span aria-hidden="true">⚔</span>
+      <span>Escudo do Mestre</span>
+    </button>
+  </div>
+
+  <!-- MODAL INTERATIVO (Atributos + 3d6/Dano, Poderes, Saúde/Focus, Concentração) -->
+  <div class="modal-backdrop" id="modalBackdrop" role="dialog" aria-modal="true" aria-hidden="true">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div class="modal-title-group">
+          <div class="modal-icon-box" id="modalIconBox"></div>
+          <div>
+            <div class="modal-category" id="modalCategory"></div>
+            <h2 class="modal-title" id="modalTitle"></h2>
+          </div>
+        </div>
+        <button type="button" class="modal-close" id="modalCloseBtn" aria-label="Fechar janela">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="modal-badges" id="modalBadges"></div>
+        <p class="modal-desc" id="modalDesc"></p>
+        <div id="modalCustomArea"></div>
+      </div>
+      <div class="modal-actions" id="modalActions"></div>
+    </div>
+  </div>
+
+  <!-- LIGHTBOX GLOBAL DE APRESENTAÇÃO / AMPLIAÇÃO (funciona em qualquer tela) -->
+  <div class="spotlight-backdrop view-hidden" id="spotlightBackdrop" role="dialog" aria-modal="true" aria-label="Visualização em tela cheia">
+    <div class="spotlight-card">
+      <div class="spotlight-top">
+        <div class="spotlight-meta">
+          <span class="spotlight-badge" id="spotlightBadge">AMPLIAÇÃO</span>
+          <h2 class="spotlight-title" id="spotlightTitle"></h2>
+        </div>
+        <div class="spotlight-actions">
+          <button type="button" class="small-btn accent view-hidden" id="spotlightEndAllBtn">Encerrar para Todos</button>
+          <button type="button" class="modal-close" id="spotlightCloseBtn" aria-label="Fechar visualização">×</button>
+        </div>
+      </div>
+      <div class="spotlight-body" id="spotlightBody"></div>
+    </div>
+  </div>
+
+  <!-- TOAST DE FEEDBACK -->
+  <div class="toast-box" id="toastBox" role="status" aria-live="polite">
+    <span id="toastText"></span>
+    <button type="button" class="toast-undo-btn view-hidden" id="toastUndoBtn">Desfazer</button>
+  </div>
+
+  <script src="./js/core.js"></script>
+  <script src="./js/battlemap.js"></script>
+  <script src="./js/bestiary.js"></script>
+  <script src="./js/board.js"></script>
+</body>
+</html>
