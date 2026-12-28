@@ -1214,18 +1214,10 @@
          5. ESCALA PROPORCIONAL 16:9 & TOAST
          ========================================================================== */
       function updateStageScale() {
-        if (window.innerWidth <= 820) {
-          stageScaler.style.transform = "none";
-          stageScaler.style.width = "100%";
-          stageScaler.style.height = "auto";
-          return;
-        }
-        const availW = window.innerWidth - 28;
-        const availH = window.innerHeight - 28;
-        const scale = Math.min(availW / 1280, availH / 720, 1.25);
-        stageScaler.style.width = "1280px";
-        stageScaler.style.height = "720px";
-        stageScaler.style.transform = `scale(${scale})`;
+        // Layout nativo 100% tela cheia no PC e responsivo no celular (sem caixa 1280x720 encolhida)
+        stageScaler.style.transform = "none";
+        stageScaler.style.width = "100%";
+        stageScaler.style.height = window.innerWidth <= 820 ? "auto" : "100%";
       }
 
       function showToast(message, actionFn = null, actionLabel = "Desfazer") {
@@ -1809,7 +1801,7 @@
           let statusMsg = "Erro ao conectar ao Firebase";
 
           if (code === "auth/operation-not-supported-in-this-environment") {
-            statusMsg = "Abra pelo link HTTPS (Netlify/GitHub) — não conecta via arquivo local";
+            statusMsg = "Arquivo local (offline) — use ABRIR_LOCAL_COM_FIREBASE.bat ou o GitHub Pages para sincronizar";
           } else if (
             code === "auth/operation-not-allowed" ||
             code === "auth/admin-restricted-operation" ||

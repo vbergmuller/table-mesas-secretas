@@ -25,6 +25,7 @@
   const sfx = (name) => window.GrimorioSfx && window.GrimorioSfx.play(name);
   const VOL_KEY = "grimorio_bgm_vol_v1";
   const MUTE_KEY = "grimorio_bgm_mute_v1";
+  const LOCAL_EXTRAS_KEY = "grimorio_camp_extras_v1";
 
   const isGM = () => G.state.sessionRole === "gm";
   const cloudOn = () => G.isCloudReady();
@@ -325,6 +326,9 @@
      3. PERSISTÊNCIA EM 1 ÚNICO DOCUMENTO FIRESTORE (meta/campaign_extras)
      ------------------------------------------------------------------------ */
   async function persistExtras() {
+    try {
+      localStorage.setItem(LOCAL_EXTRAS_KEY, JSON.stringify(C.data));
+    } catch (e) {}
     if (!cloudOn()) return;
     try {
       await G.cloud.fs.setDoc(
@@ -345,7 +349,7 @@
     }
   }
 
-  function applyRemoteExtras(raw) {
+  function applyRemoteExtras(raw, saveLocal = true) {
     if (!raw || typeof raw !== "object") return;
     let rosterChanged = false;
     if (raw.playerUsers && typeof raw.playerUsers === "object") {
@@ -373,6 +377,11 @@
     if ("activeTeamManeuver" in raw) {
       C.data.activeTeamManeuver = raw.activeTeamManeuver || null;
       renderTeamManeuverBadge();
+    }
+    if (saveLocal) {
+      try {
+        localStorage.setItem(LOCAL_EXTRAS_KEY, JSON.stringify(C.data));
+      } catch (e) {}
     }
     renderCampaignView();
     if (window.GrimorioBestiary && typeof window.GrimorioBestiary.refreshList === "function") {
@@ -589,7 +598,7 @@
 
       const btn = document.createElement("button");
       btn.type = "button";
-      btn.className = "role-option-btn";
+      btn.className = "role-option-btn" + (G.state.selectedLoginRole === `player_${key}` ? " selected" : "");
       btn.dataset.role = `player_${key}`;
       btn.dataset.dynamicLoginSlot = key;
       btn.innerHTML = `
@@ -2173,6 +2182,11 @@
     renderSinisterPlotsWidget,
     renderGmUsersManager
   };
+
+  try {
+    const cachedExtras = localStorage.getItem(LOCAL_EXTRAS_KEY);
+    if (cachedExtras) applyRemoteExtras(JSON.parse(cachedExtras), false);
+  } catch (e) {}
 
   renderSinisterPlotsWidget();
   renderGmUsersManager();

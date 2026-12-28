@@ -21,7 +21,7 @@
   const esc = G.escapeHtml;
   const sfx = (name) => window.GrimorioSfx && window.GrimorioSfx.play(name);
   const CACHE_PREFIX = "grimorio_cmp_v3_";
-  const DATA_VER = "cmp5";
+  const DATA_VER = "ux6";
   const CATEGORIES = ["powers", "traits", "tags", "items", "rules"];
 
   /* ------------------------------------------------------------------------

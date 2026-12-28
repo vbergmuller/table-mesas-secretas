@@ -14,12 +14,73 @@
   />
   <!-- OptimusPrinceps via CDN (fallback automático caso não haja .ttf local) -->
   <link href="https://fonts.cdnfonts.com/css/optimus-princeps" rel="stylesheet" />
-  <link rel="stylesheet" href="./style.css?v=cmp5" />
-  <link rel="stylesheet" href="./css/tactical.css?v=cmp5" />
-  <link rel="stylesheet" href="./css/board.css?v=cmp5" />
-  <link rel="stylesheet" href="./css/redesign.css?v=cmp5" />
+  <link rel="stylesheet" href="./style.css?v=ux7" />
+  <link rel="stylesheet" href="./css/tactical.css?v=ux7" />
+  <link rel="stylesheet" href="./css/board.css?v=ux7" />
+  <link rel="stylesheet" href="./css/redesign.css?v=ux7" />
+  <link rel="stylesheet" href="./css/shell_overhaul.css?v=ux7" />
 </head>
 <body>
+  <!-- ========================================================================
+       BARRA DE NAVEGAÇÃO ÚNICA (PC & MOBILE — ZERO BOTÕES DUPLICADOS)
+       ======================================================================== -->
+  <header class="app-shell-nav view-hidden" id="appShellNav" role="banner" aria-label="Navegação Principal">
+    <div class="shell-left">
+      <button type="button" class="shell-brand" id="shellBrandBtn" title="Ir para Heróis">
+        <span class="shell-brand-mark" aria-hidden="true">✦</span>
+        <span class="shell-brand-text">
+          <strong>GRIMÓRIO</strong>
+          <small>GUERRAS SECRETAS</small>
+        </span>
+      </button>
+
+      <nav class="shell-links" id="shellNavLinks" aria-label="Áreas do Grimório">
+        <button type="button" class="shell-link" data-shell-view="menu">Heróis</button>
+        <button type="button" class="shell-link" data-shell-view="sheet">Ficha</button>
+        <button type="button" class="shell-link" data-shell-view="map">Mesa Tática</button>
+        <button type="button" class="shell-link" data-shell-view="board">Mural</button>
+        <button type="button" class="shell-link" data-shell-view="compendium">Compêndio</button>
+        <button type="button" class="shell-link" data-shell-view="campaign">Campanha</button>
+        <button type="button" class="shell-link is-gm view-hidden" data-shell-view="gm" id="shellGmLink">Escudo</button>
+      </nav>
+    </div>
+
+    <div class="shell-right">
+      <!-- HUD DE COMBATE UNIFICADO NA BARRA -->
+      <div class="combat-hud-bar shell-hud-inline view-hidden" id="combatHudBar" role="region" aria-label="Turno Atual e Rolagens">
+        <button type="button" class="hud-turn-chip" id="hudOpenInitBtn" title="Abrir fila de Iniciativa">
+          <span class="hud-round">R<strong id="hudRoundVal">1</strong></span>
+          <span class="hud-sep" aria-hidden="true">·</span>
+          <span class="hud-turn-lbl"><strong id="hudTurnName">—</strong></span>
+        </button>
+        <span class="hud-tm-pill view-hidden" id="hudTeamManeuverPill"></span>
+        <button type="button" class="hud-mini-btn is-accent view-hidden" id="hudRollInitBtn" title="Rolar minha Iniciativa (d616 + Vigilância)">Init</button>
+        <button type="button" class="hud-mini-btn" id="hudTeamManeuverBtn" title="Manobras de Equipe">Equipe</button>
+        <button type="button" class="hud-mini-btn" id="hudOpenDiceBtn" title="Rolador Rápido d616">d616</button>
+        <button type="button" class="hud-mini-btn" id="hudOpenLogBtn" title="Histórico de Rolagens">Log</button>
+      </div>
+
+      <!-- ÁUDIO, SFX E SESSÃO UNIFICADOS -->
+      <div class="top-utility-dock shell-util-inline">
+        <div class="bgm-pill view-hidden" id="bgmBar" title="Trilha Sonora Sincronizada da Mesa">
+          <button type="button" class="bgm-icon-btn" id="bgmMuteBtn" aria-label="Silenciar trilha">♪</button>
+          <span class="bgm-label" id="bgmBarLabel">Trilha</span>
+          <input type="range" class="bgm-slider" id="bgmVolSlider" min="0" max="100" value="35" aria-label="Volume local da trilha" />
+          <button type="button" class="bgm-stop-btn view-hidden" id="bgmStopGmBtn" title="Parar trilha para todos">■</button>
+        </div>
+        <button type="button" class="sfx-pill" id="sfxToggleBtn" aria-pressed="true" title="Efeitos sonoros (clique para alternar)">
+          <span class="sfx-ico" aria-hidden="true">♪</span>
+          <span class="sfx-lbl">Som</span>
+        </button>
+        <div class="session-pill view-hidden" id="sessionPill">
+          <span class="conn-dot local" id="sessionDot" aria-hidden="true"></span>
+          <span id="sessionPillText">Sessão</span>
+          <button type="button" class="session-pill-logout" id="sessionPillLogoutBtn">Sair</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
   <div class="stage-viewport" id="stageViewport">
     <div class="stage-scaler" id="stageScaler">
       <!-- ====================================================================
@@ -791,18 +852,23 @@
     </div>
   </div>
 
-  <!-- BARRA GLOBAL DE COMBATE / INICIATIVA / LOG (Visível para Jogadores e Mestre) -->
-  <div class="combat-hud-bar view-hidden" id="combatHudBar" role="region" aria-label="Turno Atual e Rolagens">
-    <button type="button" class="hud-turn-chip" id="hudOpenInitBtn" title="Abrir fila de Iniciativa completa">
-      <span class="hud-round">R<strong id="hudRoundVal">1</strong></span>
-      <span class="hud-sep" aria-hidden="true">|</span>
-      <span class="hud-turn-lbl">TURNO: <strong id="hudTurnName">—</strong></span>
-    </button>
-    <span class="hud-tm-pill view-hidden" id="hudTeamManeuverPill"></span>
-    <button type="button" class="hud-mini-btn is-accent view-hidden" id="hudRollInitBtn" title="Rolar minha Iniciativa (d616 + Vigilância)">⚡ Init</button>
-    <button type="button" class="hud-mini-btn" id="hudTeamManeuverBtn" title="Manobras de Equipe (Team Maneuvers)">🤝 Equipe</button>
-    <button type="button" class="hud-mini-btn" id="hudOpenDiceBtn" title="Abrir Rolador Rápido d616">🎲 d616</button>
-    <button type="button" class="hud-mini-btn" id="hudOpenLogBtn" title="Ver Histórico de Rolagens ao vivo">📜 Log</button>
+  <!-- BARRA INFERIOR MOBILE (<= 820px — NAVEGAÇÃO COM 1 POLEGAR) -->
+  <nav class="mobile-bottom-nav view-hidden" id="mobileBottomNav" aria-label="Navegação Mobile">
+    <button type="button" class="mob-nav-btn" data-shell-view="menu"><span>Heróis</span></button>
+    <button type="button" class="mob-nav-btn" data-shell-view="sheet"><span>Ficha</span></button>
+    <button type="button" class="mob-nav-btn" data-shell-view="map"><span>Mesa</span></button>
+    <button type="button" class="mob-nav-btn" data-shell-view="compendium"><span>Compêndio</span></button>
+    <button type="button" class="mob-nav-btn" id="mobMoreBtn"><span>Mais</span></button>
+  </nav>
+  <div class="mobile-more-sheet view-hidden" id="mobileMoreSheet" role="dialog" aria-label="Mais opções">
+    <div class="mob-more-grid">
+      <button type="button" class="mob-more-item" data-shell-view="board">Mural de Investigação</button>
+      <button type="button" class="mob-more-item" data-shell-view="campaign">Campanha (Sede · Dossiê · Áudio)</button>
+      <button type="button" class="mob-more-item is-gm view-hidden" data-shell-view="gm" id="mobGmItem">Escudo do Mestre</button>
+      <button type="button" class="mob-more-item" id="mobDiceItem">Rolador d616 &amp; Iniciativa</button>
+      <button type="button" class="mob-more-item" id="mobTeamItem">Manobras de Equipe</button>
+      <button type="button" class="mob-more-item is-danger" id="mobLogoutItem">Sair / Trocar Login</button>
+    </div>
   </div>
 
   <!-- AVISO VISUAL "SEU TURNO!" PARA O JOGADOR -->
@@ -845,26 +911,8 @@
   </div>
 
   <!-- CONTROLE DE SOM + INDICADOR DE SESSÃO NO TOPO -->
-  <div class="top-utility-dock">
-    <div class="bgm-pill view-hidden" id="bgmBar" title="Trilha Sonora Sincronizada da Mesa">
-      <button type="button" class="bgm-icon-btn" id="bgmMuteBtn" aria-label="Silenciar trilha">🎵</button>
-      <span class="bgm-label" id="bgmBarLabel">Trilha</span>
-      <input type="range" class="bgm-slider" id="bgmVolSlider" min="0" max="100" value="35" aria-label="Volume local da trilha" />
-      <button type="button" class="bgm-stop-btn view-hidden" id="bgmStopGmBtn" title="Parar trilha para todos">⏹</button>
-    </div>
-    <button type="button" class="sfx-pill" id="sfxToggleBtn" aria-pressed="true" title="Sons ativados (clique para silenciar)">
-      <span class="sfx-ico" aria-hidden="true">🔊</span>
-      <span class="sfx-lbl">Som</span>
-    </button>
-    <div class="session-pill view-hidden" id="sessionPill">
-      <span class="conn-dot local" id="sessionDot" aria-hidden="true"></span>
-      <span id="sessionPillText">Sessão</span>
-      <button type="button" class="session-pill-logout" id="sessionPillLogoutBtn">Sair</button>
-    </div>
-  </div>
-
-  <!-- DOCA DE NAVEGAÇÃO (Visível dentro da ficha) -->
-  <div class="fab-dock">
+  <!-- DOCA DE NAVEGAÇÃO LEGADA (mantida oculta pelo novo Shell unificado para compatibilidade de IDs) -->
+  <div class="fab-dock legacy-nav-hidden" aria-hidden="true">
     <!-- BOTÃO VOLTAR AO MENU PRINCIPAL -->
     <button type="button" class="back-menu-fab view-hidden" id="backMenuBtn" aria-label="Voltar ao Menu Principal de Fichas">
       <span aria-hidden="true">←</span>
@@ -947,14 +995,15 @@
     <button type="button" class="toast-undo-btn view-hidden" id="toastUndoBtn">Desfazer</button>
   </div>
 
-  <script src="./js/sfx.js?v=cmp5"></script>
-  <script src="./js/core.js?v=cmp5"></script>
-  <script src="./js/dice_init.js?v=cmp5"></script>
-  <script src="./js/compendium.js?v=cmp5"></script>
-  <script src="./js/battlemap.js?v=cmp5"></script>
-  <script src="./js/scenes.js?v=cmp5"></script>
-  <script src="./js/bestiary.js?v=cmp5"></script>
-  <script src="./js/board.js?v=cmp5"></script>
-  <script src="./js/campaign_tools.js?v=cmp5"></script>
+  <script src="./js/sfx.js?v=ux7"></script>
+  <script src="./js/core.js?v=ux7"></script>
+  <script src="./js/dice_init.js?v=ux7"></script>
+  <script src="./js/compendium.js?v=ux7"></script>
+  <script src="./js/battlemap.js?v=ux7"></script>
+  <script src="./js/scenes.js?v=ux7"></script>
+  <script src="./js/bestiary.js?v=ux7"></script>
+  <script src="./js/board.js?v=ux7"></script>
+  <script src="./js/campaign_tools.js?v=ux7"></script>
+  <script src="./js/shell.js?v=ux7"></script>
 </body>
 </html>
