@@ -5,11 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Grimório de Personagens — Mesa RPG Online</title>
 
-  <!-- Fontes de apoio: Cinzel (fallback fiel e suporte ao Ç) e Inter (UI/leitura) -->
+  <!-- Fontes editoriais: Barlow Condensed (títulos Marvel), Inter (leitura) e JetBrains Mono (números tabulares) -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
-    href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;500;600;700&family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap"
+    href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Cinzel:wght@400;500;600;700&family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap"
     rel="stylesheet"
   />
   <!-- OptimusPrinceps via CDN (fallback automático caso não haja .ttf local) -->
@@ -17,6 +17,7 @@
   <link rel="stylesheet" href="./style.css" />
   <link rel="stylesheet" href="./css/tactical.css" />
   <link rel="stylesheet" href="./css/board.css" />
+  <link rel="stylesheet" href="./css/redesign.css" />
 </head>
 <body>
   <div class="stage-viewport" id="stageViewport">
@@ -139,6 +140,10 @@
               <span aria-hidden="true">▤</span>
               <span>Mural</span>
             </button>
+            <button type="button" class="menu-gm-btn map-nav-btn" id="openCompendiumFromMenuBtn">
+              <span aria-hidden="true">📖</span>
+              <span>Compêndio</span>
+            </button>
             <button type="button" class="menu-gm-btn view-hidden" id="openGmFromMenuBtn">
               <span aria-hidden="true">⚔</span>
               <span>Escudo do Mestre</span>
@@ -196,9 +201,21 @@
                   <span class="trait-chevron" aria-hidden="true">▾</span>
                 </button>
                 <span class="trait-star" aria-hidden="true">✦</span>
+                <button type="button" class="trait-btn" id="btnItens" data-popover="itens" aria-expanded="false">
+                  <span>ITENS</span>
+                  <span class="trait-chevron" aria-hidden="true">▾</span>
+                </button>
+                <span class="trait-star" aria-hidden="true">✦</span>
                 <button type="button" class="conc-btn" id="btnConcentracao" title="Gerenciar Concentração e realizar teste de manutenção">
                   <span class="conc-dot" aria-hidden="true"></span>
                   <span id="concBtnLabel">CONCENTRA<span class="cedilha-fix">Ç</span>ÃO</span>
+                </button>
+                <span class="trait-star" aria-hidden="true">✦</span>
+                <button type="button" class="trait-btn init-roll-chip" id="sheetRollInitBtn" title="Rolar Iniciativa d616 + Vigilância e entrar na fila de combate">
+                  <span>⚡ INICIATIVA</span>
+                </button>
+                <button type="button" class="trait-btn gm-token-chip view-hidden" id="sheetGmTokenBtn" title="Configurar link da imagem do token deste personagem no Grid (Exclusivo do Mestre)">
+                  <span>◼ TOKEN</span>
                 </button>
                 <div class="sheet-cond-bar" id="sheetCondBar"></div>
 
@@ -283,7 +300,13 @@
             </section>
 
             <section class="powers-box" aria-label="Lista de Habilidades">
-              <div class="powers-header">HABILIDADES</div>
+              <div class="powers-header powers-header-modular">
+                <span>HABILIDADES</span>
+                <div class="powers-header-tools">
+                  <button type="button" class="pwr-head-btn is-accent" id="sheetAddPowerBtn" title="Adicionar poderes do Compêndio">+ Compêndio</button>
+                  <button type="button" class="pwr-head-btn" id="sheetEditPowersBtn" title="Reordenar ou remover poderes da ficha">✎ Organizar</button>
+                </div>
+              </div>
               <div class="powers-scroll" id="powersContainer"></div>
             </section>
           </div>
@@ -311,9 +334,11 @@
               <strong id="gmRoundNum" style="min-width: 18px; text-align: center;">1</strong>
               <button type="button" id="gmRoundPlus" aria-label="Próxima rodada">+</button>
             </div>
+            <button type="button" class="menu-logout-btn" id="gmPrevTurnBtn" title="Voltar ao turno anterior">◂ Ant.</button>
             <button type="button" class="menu-gm-btn" id="gmNextTurnBtn">Próximo Turno ▸</button>
             <button type="button" class="menu-gm-btn map-nav-btn" id="gmOpenMapBtn">▦ Mesa Tática</button>
             <button type="button" class="menu-gm-btn map-nav-btn" id="gmOpenBoardBtn">▤ Mural</button>
+            <button type="button" class="menu-gm-btn map-nav-btn" id="gmOpenCompendiumBtn">📖 Compêndio</button>
             <button type="button" class="menu-logout-btn" id="gmBackToMenuBtn">Ver Fichas</button>
             <button type="button" class="menu-logout-btn" id="gmLogoutBtn">Sair</button>
           </div>
@@ -372,11 +397,17 @@
 
             <!-- ABA 1: INICIATIVA -->
             <div class="gm-panel-body" id="gmTabInit">
-              <div class="init-form">
-                <input type="text" id="gmInitNameInput" class="init-input" placeholder="Nome / NPC" />
-                <input type="number" id="gmInitValInput" class="init-input" placeholder="Init" value="12" />
-                <input type="number" id="gmInitHpInput" class="init-input" placeholder="HP" value="60" />
-                <button type="button" class="small-btn" id="gmAddInitBtn">+</button>
+              <div class="init-form-pro">
+                <input type="text" id="gmInitNameInput" class="init-input init-span-2" placeholder="Nome / NPC / Vilão" />
+                <input type="number" id="gmInitModInput" class="init-input" placeholder="Mod" value="2" title="Modificador de Iniciativa (Vigilância)" />
+                <input type="number" id="gmInitHpInput" class="init-input" placeholder="HP" value="60" title="Saúde (HP)" />
+                <input type="number" id="gmInitValInput" class="init-input" placeholder="Init" value="12" title="Valor fixo de Iniciativa (se não rolar)" />
+                <button type="button" class="small-btn accent" id="gmRollInitAddBtn" title="Rolar d616 + Modificador automaticamente">🎲 Rolar</button>
+                <button type="button" class="small-btn" id="gmAddInitBtn" title="Adicionar com valor fixo">+ Fixo</button>
+              </div>
+              <div class="init-quick-actions">
+                <button type="button" class="small-btn accent" id="gmRollHeroesInitBtn" title="Rolar Iniciativa d616 para Loki, Ciclope e Wanda">⚡ Rolar Heróis</button>
+                <button type="button" class="small-btn danger" id="gmClearCombatBtn" title="Limpar fila de iniciativa e voltar à Rodada 1">🗑 Limpar Combate</button>
               </div>
               <div id="gmInitList" style="display: flex; flex-direction: column; gap: 6px;"></div>
             </div>
@@ -415,6 +446,25 @@
             <div class="gm-panel-body view-hidden" id="gmTabNotes">
               <div class="gm-section-label">Anotações da Sessão (Sincronizadas)</div>
               <textarea id="gmNotesTextarea" class="gm-notes-area" placeholder="Anote segredos da aventura, cenas, NPCs e pistas..."></textarea>
+
+              <div class="gm-section-label" style="margin-top: 6px;">Links dos Tokens dos Heróis (Grid)</div>
+              <div style="display: flex; flex-direction: column; gap: 6px;">
+                <div class="login-field-group">
+                  <label for="gmTokenLokiInput">Token Loki (https://... ou ./tokens/...)</label>
+                  <input type="text" id="gmTokenLokiInput" class="init-input" maxlength="500" placeholder="https://... ou ./tokens/loki.png" />
+                </div>
+                <div class="login-field-group">
+                  <label for="gmTokenCiclopeInput">Token Ciclope (https://... ou ./tokens/...)</label>
+                  <input type="text" id="gmTokenCiclopeInput" class="init-input" maxlength="500" placeholder="https://... ou ./tokens/ciclope.png" />
+                </div>
+                <div class="login-field-group">
+                  <label for="gmTokenWandaInput">Token Feiticeira Escarlate (https://... ou ./tokens/...)</label>
+                  <input type="text" id="gmTokenWandaInput" class="init-input" maxlength="500" placeholder="https://... ou ./tokens/wanda.png" />
+                </div>
+              </div>
+              <button type="button" class="small-btn accent" id="gmSaveHeroTokensBtn" style="width: 100%; padding: 7px;">
+                Salvar Links dos Tokens
+              </button>
 
               <div class="gm-section-label" style="margin-top: 4px;">Chaves de Acesso da Mesa</div>
               <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
@@ -478,6 +528,7 @@
             <button type="button" class="menu-logout-btn" id="mapBackMenuBtn">← Menu</button>
             <button type="button" class="menu-logout-btn" id="mapOpenSheetBtn">Minha Ficha</button>
             <button type="button" class="menu-gm-btn map-nav-btn" id="mapOpenBoardBtn">▤ Mural</button>
+            <button type="button" class="menu-gm-btn map-nav-btn" id="mapOpenCompendiumBtn">📖 Compêndio</button>
             <button type="button" class="menu-gm-btn view-hidden" id="mapOpenGmBtn">⚔ Escudo</button>
           </div>
         </header>
@@ -487,23 +538,33 @@
         <div class="map-body">
           <!-- BARRA DE FERRAMENTAS TÁTICAS -->
           <nav class="map-toolbar" id="mapToolbar" aria-label="Ferramentas da Mesa Tática">
-            <button type="button" class="map-tool-btn active" data-map-tool="move" title="Mover / Selecionar (arraste o fundo para navegar)">
+            <button type="button" class="map-tool-btn active" data-map-tool="move" title="Mover / Selecionar (V) — arraste o fundo ou segure Espaço para Pan">
               <span class="map-tool-ico" aria-hidden="true">✜</span><span>Mover</span>
             </button>
-            <button type="button" class="map-tool-btn" data-map-tool="ruler" title="Régua de Distância (espaços)">
+            <button type="button" class="map-tool-btn" data-map-tool="ruler" title="Régua de Distância (R)">
               <span class="map-tool-ico" aria-hidden="true">⟷</span><span>Régua</span>
             </button>
-            <button type="button" class="map-tool-btn" data-map-tool="circle" title="Molde de Área: Círculo / Explosão">
+            <button type="button" class="map-tool-btn" data-map-tool="circle" title="Criar Molde: Explosão / Círculo (C) — clique ou arraste no mapa">
               <span class="map-tool-ico" aria-hidden="true">◎</span><span>Explosão</span>
             </button>
-            <button type="button" class="map-tool-btn" data-map-tool="cone" title="Molde de Área: Cone">
+            <button type="button" class="map-tool-btn" data-map-tool="cone" title="Criar Molde: Cone (K) — arraste na direção desejada">
               <span class="map-tool-ico" aria-hidden="true">◤</span><span>Cone</span>
             </button>
-            <button type="button" class="map-tool-btn" data-map-tool="ping" title="Ping no Mapa (todos veem)">
+            <button type="button" class="map-tool-btn" data-map-tool="ping" title="Ping no Mapa (P) — todos veem">
               <span class="map-tool-ico" aria-hidden="true">◉</span><span>Ping</span>
             </button>
-            <button type="button" class="map-tool-btn gm-only view-hidden" data-map-tool="fog" title="Névoa de Guerra (pincel)">
+            <button type="button" class="map-tool-btn gm-only view-hidden" data-map-tool="fog" title="Névoa de Guerra (F)">
               <span class="map-tool-ico" aria-hidden="true">☁</span><span>Névoa</span>
+            </button>
+
+            <div class="map-tool-sep" aria-hidden="true"></div>
+
+            <div class="map-history-row">
+              <button type="button" class="map-mini-tool" id="mapUndoBtn" title="Desfazer (Ctrl+Z)" disabled>↶</button>
+              <button type="button" class="map-mini-tool" id="mapRedoBtn" title="Refazer (Ctrl+Y)" disabled>↷</button>
+            </div>
+            <button type="button" class="map-tool-btn" id="mapToggleSideBtn" title="Recolher / Expandir painel lateral">
+              <span class="map-tool-ico" aria-hidden="true">◧</span><span>Painel</span>
             </button>
 
             <div class="map-tool-options" id="mapToolOptions">
@@ -527,9 +588,11 @@
 
           <!-- ÁREA DO GRID (ZOOM + PAN) -->
           <div class="map-viewport" id="mapViewport" data-tool="move">
+            <div class="map-quick-bar view-hidden" id="mapQuickBar" role="toolbar" aria-label="Ações rápidas do item selecionado"></div>
             <div class="map-board" id="mapBoard">
               <div class="map-bg" id="mapBg"></div>
               <div class="map-grid-lines" id="mapGridLines" aria-hidden="true"></div>
+              <svg class="map-templates-svg" id="mapTemplatesSvg" aria-hidden="true"></svg>
               <div class="map-turn-glow view-hidden" id="mapTurnGlow" aria-hidden="true"></div>
               <div class="map-token-layer" id="mapTokenLayer"></div>
               <svg class="map-fog-svg" id="mapFogSvg" aria-hidden="true"></svg>
@@ -542,6 +605,7 @@
               <button type="button" id="mapZoomOutBtn" title="Afastar">−</button>
               <button type="button" id="mapZoomResetBtn" title="Enquadrar mapa">⤢</button>
             </div>
+            <div class="map-power-banner view-hidden" id="mapPowerBanner" role="status"></div>
             <div class="map-status-line" id="mapStatusLine">Grid Tático Procedural Esmeralda • 20 × 14</div>
           </div>
 
@@ -582,6 +646,8 @@
           </div>
 
           <div class="board-toolbar-group">
+            <button type="button" class="small-btn" id="boardUndoBtn" title="Desfazer (Ctrl+Z)" disabled>↶</button>
+            <button type="button" class="small-btn" id="boardRedoBtn" title="Refazer (Ctrl+Y)" disabled>↷</button>
             <button type="button" class="small-btn" id="boardPanModeBtn" title="Arrastar o quadro livremente (ou segure Espaço / botão do meio)">✋ Pan</button>
             <div class="board-zoom-pill">
               <button type="button" id="boardZoomOutBtn" title="Afastar">−</button>
@@ -608,14 +674,134 @@
           <div class="board-status-bar" id="boardStatusBar">Arraste os cards livremente • Duplo clique amplia</div>
         </div>
       </section>
+
+      <!-- ====================================================================
+           COMPÊNDIO INTEGRADO MARVEL MULTIVERSE RPG (JSON LAZY + CACHE LOCAL)
+           ==================================================================== -->
+      <section class="compendium-stage view-hidden" id="compendiumStage" aria-label="Compêndio Marvel Multiverse RPG">
+        <header class="cmp-header">
+          <div>
+            <div class="menu-eyebrow">ARQUIVO OFICIAL • MARVEL MULTIVERSE RPG (d616)</div>
+            <h1 class="cmp-title">COMPÊNDIO TÁTICO</h1>
+          </div>
+
+          <div class="cmp-header-right">
+            <label class="cmp-target-wrap" id="cmpTargetWrap">
+              <span>FICHA ALVO:</span>
+              <select id="cmpTargetCharSelect" class="init-input cmp-target-select">
+                <option value="loki">Loki Laufeyson</option>
+                <option value="ciclope">Ciclope (Scott Summers)</option>
+                <option value="wanda">Feiticeira Escarlate (Wanda)</option>
+              </select>
+            </label>
+            <button type="button" class="menu-logout-btn" id="cmpBackMenuBtn">← Menu</button>
+            <button type="button" class="menu-logout-btn" id="cmpOpenSheetBtn">Ficha</button>
+            <button type="button" class="menu-gm-btn map-nav-btn" id="cmpOpenMapBtn">▦ Mesa Tática</button>
+            <button type="button" class="menu-gm-btn view-hidden" id="cmpOpenGmBtn">⚔ Escudo</button>
+          </div>
+        </header>
+
+        <div class="glow-bar" aria-hidden="true"></div>
+
+        <div class="cmp-toolbar">
+          <div class="cmp-tabs" id="cmpTabs" role="tablist">
+            <button type="button" class="cmp-tab-btn active" data-cmp-tab="powers">⚡ Poderes</button>
+            <button type="button" class="cmp-tab-btn" data-cmp-tab="traits">◈ Traços</button>
+            <button type="button" class="cmp-tab-btn" data-cmp-tab="tags">🏷 Tags</button>
+            <button type="button" class="cmp-tab-btn" data-cmp-tab="items">🎒 Itens</button>
+            <button type="button" class="cmp-tab-btn" data-cmp-tab="rules">📘 Regras Rápidas</button>
+          </div>
+
+          <button type="button" class="small-btn accent" id="cmpNewCustomBtn">+ Criar Customizado</button>
+        </div>
+
+        <div class="cmp-filters-row">
+          <input type="search" id="cmpSearchInput" class="init-input cmp-search" placeholder="Buscar poder, power set, traço, tag, item ou regra..." />
+          <select id="cmpSetSelect" class="init-input cmp-filter-sel"></select>
+          <select id="cmpRankSelect" class="init-input cmp-filter-sel">
+            <option value="all">Qualquer Rank (P1–P6)</option>
+            <option value="1">Até Rank 1</option>
+            <option value="2">Até Rank 2</option>
+            <option value="3">Até Rank 3</option>
+            <option value="4">Até Rank 4</option>
+            <option value="5">Até Rank 5</option>
+            <option value="6">Até Rank 6</option>
+          </select>
+          <label class="board-toggle-pill cmp-nopre-pill" id="cmpNoPreWrap">
+            <input type="checkbox" id="cmpNoPreChk" />
+            <span>Sem pré-req.</span>
+          </label>
+          <select id="cmpSubSelect" class="init-input cmp-filter-sel view-hidden"></select>
+        </div>
+
+        <div class="cmp-stats-line" id="cmpStatsLine">Carregando compêndio...</div>
+        <div class="cmp-grid" id="cmpGrid"></div>
+      </section>
     </div>
   </div>
 
-  <!-- INDICADOR DE SESSÃO NO TOPO -->
-  <div class="session-pill view-hidden" id="sessionPill">
-    <span class="conn-dot local" id="sessionDot" aria-hidden="true"></span>
-    <span id="sessionPillText">Sessão</span>
-    <button type="button" class="session-pill-logout" id="sessionPillLogoutBtn">Sair</button>
+  <!-- BARRA GLOBAL DE COMBATE / INICIATIVA / LOG (Visível para Jogadores e Mestre) -->
+  <div class="combat-hud-bar view-hidden" id="combatHudBar" role="region" aria-label="Turno Atual e Rolagens">
+    <button type="button" class="hud-turn-chip" id="hudOpenInitBtn" title="Abrir fila de Iniciativa completa">
+      <span class="hud-round">R<strong id="hudRoundVal">1</strong></span>
+      <span class="hud-sep" aria-hidden="true">|</span>
+      <span class="hud-turn-lbl">TURNO: <strong id="hudTurnName">—</strong></span>
+    </button>
+    <button type="button" class="hud-mini-btn is-accent view-hidden" id="hudRollInitBtn" title="Rolar minha Iniciativa (d616 + Vigilância)">⚡ Init</button>
+    <button type="button" class="hud-mini-btn" id="hudOpenDiceBtn" title="Abrir Rolador Rápido d616">🎲 d616</button>
+    <button type="button" class="hud-mini-btn" id="hudOpenLogBtn" title="Ver Histórico de Rolagens ao vivo">📜 Log</button>
+  </div>
+
+  <!-- AVISO VISUAL "SEU TURNO!" PARA O JOGADOR -->
+  <div class="your-turn-banner view-hidden" id="yourTurnBanner" role="status" aria-live="assertive">
+    <div class="yt-eyebrow">INICIATIVA • MARVEL d616</div>
+    <div class="yt-title">⚡ SEU TURNO!</div>
+    <div class="yt-sub"></div>
+  </div>
+
+  <!-- GAVETA LATERAL COMPARTILHADA (INICIATIVA, LOG DE ROLAGENS E ROLADOR d616) -->
+  <aside class="combat-drawer view-hidden" id="combatDrawer" aria-label="Rastreador de Iniciativa e Histórico de Rolagens">
+    <div class="cd-header">
+      <div class="cd-tabs">
+        <button type="button" class="cd-tab-btn active" data-cd-tab="init">⚔ Iniciativa</button>
+        <button type="button" class="cd-tab-btn" data-cd-tab="log">📜 Log</button>
+        <button type="button" class="cd-tab-btn" data-cd-tab="roller">🎲 d616</button>
+      </div>
+      <button type="button" class="modal-close" id="combatDrawerCloseBtn" aria-label="Fechar painel">×</button>
+    </div>
+    <div class="cd-body" id="combatDrawerBody"></div>
+  </aside>
+
+  <!-- OVERLAY TÁTICO DE ROLAGEM DE DADOS d616 (DADO MARVEL NO MEIO) -->
+  <div class="dice-overlay view-hidden" id="diceOverlay" role="status" aria-live="polite">
+    <div class="dov-head">
+      <div>
+        <div class="dov-actor" id="diceOvActor">PERSONAGEM</div>
+        <div class="dov-title" id="diceOvTitle">Teste d616</div>
+      </div>
+      <button type="button" class="dov-close" id="diceOvCloseBtn" aria-label="Fechar resultado">×</button>
+    </div>
+    <div class="dov-dice-stage">
+      <div class="dov-die" id="diceOvD1" title="Dado 1">3</div>
+      <div class="dov-die is-marvel" id="diceOvDM" title="Dado Marvel (1 = 6 + Fantastic)">M</div>
+      <div class="dov-die" id="diceOvD3" title="Dado 3">5</div>
+    </div>
+    <div class="dov-badge-row" id="diceOvBadge"></div>
+    <div class="dov-calc-row" id="diceOvCalc"></div>
+    <div class="dov-rerolls view-hidden" id="diceOvRerolls"></div>
+  </div>
+
+  <!-- CONTROLE DE SOM + INDICADOR DE SESSÃO NO TOPO -->
+  <div class="top-utility-dock">
+    <button type="button" class="sfx-pill" id="sfxToggleBtn" aria-pressed="true" title="Sons ativados (clique para silenciar)">
+      <span class="sfx-ico" aria-hidden="true">🔊</span>
+      <span class="sfx-lbl">Som</span>
+    </button>
+    <div class="session-pill view-hidden" id="sessionPill">
+      <span class="conn-dot local" id="sessionDot" aria-hidden="true"></span>
+      <span id="sessionPillText">Sessão</span>
+      <button type="button" class="session-pill-logout" id="sessionPillLogoutBtn">Sair</button>
+    </div>
   </div>
 
   <!-- DOCA DE NAVEGAÇÃO (Visível dentro da ficha) -->
@@ -636,6 +822,12 @@
     <button type="button" class="gm-fab map-fab view-hidden" id="openBoardFab" aria-label="Abrir Mural">
       <span aria-hidden="true">▤</span>
       <span>Mural</span>
+    </button>
+
+    <!-- ATALHO PARA O COMPÊNDIO -->
+    <button type="button" class="gm-fab map-fab view-hidden" id="openCompendiumFab" aria-label="Abrir Compêndio">
+      <span aria-hidden="true">📖</span>
+      <span>Compêndio</span>
     </button>
 
     <!-- ATALHO RÁPIDO PARA O ESCUDO DO MESTRE (Visível para o Mestre dentro da ficha) -->
@@ -690,8 +882,12 @@
     <button type="button" class="toast-undo-btn view-hidden" id="toastUndoBtn">Desfazer</button>
   </div>
 
+  <script src="./js/sfx.js"></script>
   <script src="./js/core.js"></script>
+  <script src="./js/dice_init.js"></script>
+  <script src="./js/compendium.js"></script>
   <script src="./js/battlemap.js"></script>
+  <script src="./js/scenes.js"></script>
   <script src="./js/bestiary.js"></script>
   <script src="./js/board.js"></script>
 </body>

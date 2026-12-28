@@ -181,8 +181,9 @@
 
   function sanitizePath(p) {
     const s = String(p || "").trim();
-    if (!s || /^(data|javascript|blob):/i.test(s) || s.length > 240) return "";
-    return s;
+    if (!s || /^(data|javascript|blob):/i.test(s) || s.length > 500) return "";
+    if (s.startsWith("./") || /^https:\/\//i.test(s)) return s;
+    return "";
   }
 
   function normalizeNpc(id, raw) {
@@ -338,15 +339,22 @@
       const drStr = npc.drHealth || npc.drFocus ? ` • DR ${npc.drHealth}/${npc.drFocus}` : "";
       const atkCount = npc.attacks.length;
 
+      const thumbHtml = npc.tokenPath
+        ? `<div class="gm-token-mini has-img"><img src="${esc(npc.tokenPath)}" alt="" /></div>`
+        : `<div class="gm-token-mini">${esc(npc.name.slice(0, 2).toUpperCase())}</div>`;
+
       card.innerHTML = `
         <div class="bst-card-top">
-          <div class="bst-card-title-wrap">
-            <div class="bst-card-name">${esc(npc.name)}</div>
-            <div class="bst-card-meta">
-              <span class="bst-type-pill">${esc(npc.type)}</span>
-              <span>Rank ${npc.rank}</span>
-              <span>${npc.size}×${npc.size}</span>
-              <span>HP ${npc.hpMax} • FP ${npc.focusMax}${esc(drStr)}</span>
+          <div style="display:flex; align-items:center; gap:9px; min-width:0;">
+            ${thumbHtml}
+            <div class="bst-card-title-wrap">
+              <div class="bst-card-name">${esc(npc.name)}</div>
+              <div class="bst-card-meta">
+                <span class="bst-type-pill">${esc(npc.type)}</span>
+                <span>Rank ${npc.rank}</span>
+                <span>${npc.size}×${npc.size}</span>
+                <span>HP ${npc.hpMax} • FP ${npc.focusMax}${esc(drStr)}</span>
+              </div>
             </div>
           </div>
         </div>
@@ -405,9 +413,15 @@
     G.state.gmInitiative.push({
       id: initId,
       name: label,
+      charId: "",
       init: initRoll.total,
-      hp: npc.hpMax
+      mod: vig,
+      hp: npc.hpMax,
+      isFantastic: initRoll.isFantastic,
+      conditions: [],
+      manualOrder: null
     });
+    G.state.gmInitiative.forEach((x) => { x.manualOrder = null; });
     G.renderGmInitiative();
     G.pushGmStateToCloud();
 
@@ -490,9 +504,13 @@
             <option value="3"${npc.size === 3 ? " selected" : ""}>3×3 (Enorme)</option>
           </select>
         </label>
-        <label class="map-field span-3">Caminho do Token (opcional, ex.: ./tokens/sentinela.png)
-          <input type="text" class="init-input" id="bstFToken" maxlength="240" placeholder="./tokens/exemplo.png" value="${esc(npc.tokenPath)}" />
+        <label class="map-field span-3">Link do Token (https://... ou ./tokens/...)
+          <input type="text" class="init-input" id="bstFToken" maxlength="500" placeholder="https://... ou ./tokens/sentinela.png" value="${esc(npc.tokenPath)}" />
         </label>
+        <div class="span-4 token-preview-wrap">
+          <div class="token-preview-square" id="bstFTokenPreview"></div>
+          <div class="map-muted" id="bstFTokenHint">Pré-visualização do token quadrado no Grid de Batalha.</div>
+        </div>
       </div>
 
       <div class="gm-section-label">Atributos &amp; Defesas (Defesa = 10 + Atributo automaticamente)</div>
@@ -525,6 +543,44 @@
         <textarea class="gm-notes-area bst-notes-input" id="bstFNotes" placeholder="Táticas, fraquezas, falas, segredos...">${esc(npc.notes)}</textarea>
       </label>
     `;
+
+    // Pré-visualização imediata do token quadrado no Bestiário
+    const tokIn = form.querySelector("#bstFToken");
+    const tokPrev = form.querySelector("#bstFTokenPreview");
+    const tokHint = form.querySelector("#bstFTokenHint");
+    function updateBstTokenPreview() {
+      const raw = (tokIn.value || "").trim();
+      if (!raw) {
+        tokPrev.innerHTML = `<span>${esc((form.querySelector("#bstFName").value || "NP").slice(0, 2).toUpperCase())}</span>`;
+        tokHint.textContent = "Sem link — usará iniciais no token quadrado.";
+        return;
+      }
+      if (/^(data|blob|javascript):/i.test(raw)) {
+        tokPrev.innerHTML = `<span>⚠</span>`;
+        tokHint.textContent = "Base64 não é permitido. Use link https://... ou ./tokens/...";
+        return;
+      }
+      const clean = sanitizePath(raw);
+      if (!clean) {
+        tokPrev.innerHTML = `<span>?</span>`;
+        tokHint.textContent = "Informe um link começando com https:// ou ./tokens/...";
+        return;
+      }
+      const img = document.createElement("img");
+      img.src = clean;
+      img.alt = "Token";
+      img.onerror = () => {
+        tokPrev.innerHTML = `<span>!</span>`;
+        tokHint.textContent = "Não foi possível carregar este link (verifique se aponta direto para a imagem).";
+      };
+      img.onload = () => {
+        tokHint.textContent = "Pré-visualização carregada! Será usada no token quadrado desta criatura.";
+      };
+      tokPrev.innerHTML = "";
+      tokPrev.appendChild(img);
+    }
+    tokIn.addEventListener("input", updateBstTokenPreview);
+    updateBstTokenPreview();
 
     // Cálculo automático de Defesa = 10 + Atributo quando a defesa ainda não foi alterada manualmente
     ATTR_KEYS.forEach((k) => {
@@ -608,6 +664,16 @@
                 fantasticEffect: (row.querySelector("[data-a-eff]").value || "").trim()
               });
             });
+
+            const rawTok = (form.querySelector("#bstFToken").value || "").trim();
+            if (/^(data|blob|javascript):/i.test(rawTok)) {
+              G.showToast("Base64 não é permitido no token. Use link https://... ou ./tokens/...");
+              return;
+            }
+            if (rawTok && !sanitizePath(rawTok)) {
+              G.showToast("Link do token inválido. Use https://... ou ./tokens/...");
+              return;
+            }
 
             saveNpc({
               id: npc.id,
@@ -733,7 +799,16 @@
       if (lastRoll) renderResult(lastRoll);
     }
 
+    const bstEt =
+      window.GrimorioDice && typeof window.GrimorioDice.createEdgeTroubleControl === "function"
+        ? window.GrimorioDice.createEdgeTroubleControl()
+        : null;
+    if (bstEt) {
+      modeRow.replaceWith(bstEt.el);
+    }
+
     function renderModes() {
+      if (bstEt) return;
       modeRow.innerHTML = "";
       [
         { id: "trouble", label: "Trouble (Desv.)" },
@@ -778,18 +853,15 @@
             : `<span class="bst-miss-tag">ERROU (&lt; ${defVal})</span>`
           : "";
 
+      const diceHtml =
+        window.GrimorioDice && typeof window.GrimorioDice.renderDiceResultHtml === "function"
+          ? window.GrimorioDice.renderDiceResultHtml(rollRes, "Acerto")
+          : `<div class="dice-row"><div class="die-chip">${rollRes.d1}</div><div class="die-chip marvel-die">${rollRes.isFantastic ? "M" : rollRes.marvel}</div><div class="die-chip">${rollRes.d3}</div></div>
+             <div class="roll-total-line">Acerto: <strong>${rollRes.total}</strong></div>`;
+
       resultArea.innerHTML = `
-        <div class="dice-row">
-          <div class="die-chip">${rollRes.d1}</div>
-          <div class="die-chip marvel-die">${rollRes.isFantastic ? "M" : rollRes.marvel}</div>
-          <div class="die-chip">${rollRes.d3}</div>
-        </div>
-        <div class="roll-total-line">
-          Acerto (${rollRes.d1}+${rollRes.marvelScore}+${rollRes.d3} + ${num(npc.attributes[a.attr], 0)}): <strong>${rollRes.total}</strong>
-          ${rollRes.isFantastic ? `<span class="roll-fantastic-tag">Fantástico!</span>` : ""}
-          ${hitBadge}
-          ${rollRes.extraNote ? `<span style="color:var(--text-muted);font-size:11px;">${esc(rollRes.extraNote)}</span>` : ""}
-        </div>
+        ${diceHtml}
+        ${hitBadge ? `<div style="margin-top:-4px;">${hitBadge}</div>` : ""}
         ${G.renderDamageCardHtml(dmg, dmgLabel, a.fantasticEffect || "")}
         ${
           tgt && dmg.finalDamage > 0 && M
@@ -811,18 +883,28 @@
     function executeRoll() {
       const a = currentAttack();
       const score = num(npc.attributes[a.attr], 0);
-      const res = G.roll3d6WithMode(score, mode);
+      const res = G.roll3d6WithMode(score, bstEt ? bstEt.getValue() : mode);
       lastRoll = res;
       renderResult(res);
 
       const dmg = computeDmg(res);
       const dmgLabel = a.dmgType === "focus" ? "Focus" : "Saúde";
       const tgt = currentTarget();
+      const fantLabel = res.isUltimateFantastic ? " ✦ ULTIMATE FANTASTIC!" : res.isFantastic ? " ★ FANTASTIC!" : "";
+
+      if (window.GrimorioDice && typeof window.GrimorioDice.showRollOverlay === "function") {
+        window.GrimorioDice.showRollOverlay(res, {
+          actor: actorLabel,
+          title: a.name,
+          secret: secretChk.checked,
+          damageText: `Dano (${dmgLabel}): ${dmg.finalDamage}`
+        });
+      }
 
       if (!secretChk.checked) {
         G.logSessionEvent(
           "roll",
-          `${actorLabel} usou ${a.name}${tgt ? ` em ${tgt.label}` : ""}: ${res.total}${res.isFantastic ? " ★ FANTÁSTICO!" : ""} • Dano: ${dmg.finalDamage} (${dmgLabel})`,
+          `${actorLabel} usou ${a.name}${tgt ? ` em ${tgt.label}` : ""}: ${res.total}${fantLabel} • Dano: ${dmg.finalDamage} (${dmgLabel})`,
           `Dados: [${res.d1}, ${res.isFantastic ? "M(6)" : res.marvel}, ${res.d3}] + ${score}${res.extraNote} | Fórmula: ${dmg.formulaText} | DR alvo: ${dmg.targetDR}${res.isFantastic && a.fantasticEffect ? ` | Efeito: ${a.fantasticEffect}` : ""}`,
           actorLabel
         );

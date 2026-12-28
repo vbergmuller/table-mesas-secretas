@@ -77,6 +77,7 @@
         focusRing: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" xmlns="http://www.w3.org/2000/svg"><circle cx="12" cy="12" r="8.5" /><circle cx="12" cy="12" r="3.5" /><path d="M12 1.5V4M12 20V22.5M1.5 12H4M20 12H22.5" /></svg>`,
         lock: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>`
       };
+      ICONS.heal = ICONS.healer;
 
       const PORTRAIT_SVGS = {
         loki: `<svg class="portrait-svg" viewBox="0 0 420 720" xmlns="http://www.w3.org/2000/svg" aria-label="Ilustração estilizada de Loki Laufeyson">
@@ -268,307 +269,196 @@
             focus: 0
           },
           defaultVitals: { saude: 90, saudeMax: 90, focus: 180, focusMax: 180, karma: 1 },
-          defaultConcPower: "MIRROR IMAGES",
+          defaultConcPower: "Mirror Images",
+          defaultPowerIds: [
+            "pwr_sense_supernatural",
+            "pwr_flames_of_the_faltine",
+            "pwr_winds_of_watoomb",
+            "pwr_dispel_spell",
+            "pwr_healing_hands",
+            "pwr_illumination",
+            "pwr_static_illusion",
+            "pwr_animated_illusion",
+            "pwr_grand_illusion",
+            "pwr_mirror_images",
+            "pwr_invisibility",
+            "pwr_extend_invisibility",
+            "pwr_group_invisibility",
+            "pwr_silence_self",
+            "pwr_flare"
+          ],
+          defaultTraitIds: [
+            "tr_combat_reflexes",
+            "tr_connections",
+            "tr_enhanced_physique",
+            "tr_dealmaker",
+            "tr_font_of_information",
+            "tr_fresh_eyes",
+            "tr_glibness",
+            "tr_god_heritage",
+            "tr_leverage",
+            "tr_stranger"
+          ],
+          defaultTagIds: [
+            "tag_allspeak",
+            "tag_public_identity",
+            "tag_sorcerous",
+            "tag_supernatural",
+            "tag_worshipped"
+          ],
+          defaultItemIds: [],
           traits: [
-            {
-              en: "Combat Reflexes",
-              pt: "Reflexos de Combate",
-              tag: "+1 Reação",
-              desc: "O personagem reage incrivelmente rápido durante a luta. Ele ganha 1 reação adicional a cada turno."
-            },
-            {
-              en: "Connections: Outsiders",
-              pt: "Conexões: Forasteiros",
-              tag: "Teste de Ego",
-              desc: "O personagem conhece alguém com acesso e conhecimento sobre seres de outros mundos, dimensões ou tempos. Ao fazer um teste de Ego, ele pode pedir ajuda ao contato na forma de pistas, informações ou recursos."
-            },
-            {
-              en: "Enhanced Physique",
-              pt: "Físico Aprimorado",
-              tag: "+1 Tamanho",
-              desc: "O personagem é bem mais forte que um humano comum. Trate-o como se fosse uma categoria de tamanho maior para fins de erguer, carregar, empurrar, balançar e arremessar objetos."
-            },
-            {
-              en: "Dealmaker",
-              pt: "Negociador",
-              tag: "Edge",
-              desc: "Hábil na arte de negociação. Concede um Edge (vantagem) em qualquer teste de ação relacionado a fazer acordos ou negociações."
-            },
-            {
-              en: "Font of Information",
-              pt: "Fonte de Informação",
-              tag: "Edge • Logic",
-              desc: "O personagem possui vasto conhecimento geral. Concede um Edge (vantagem) em testes de Logic que envolvam conhecimento ou sabedoria acumulada."
-            },
-            {
-              en: "Fresh Eyes",
-              pt: "Olhar Novo",
-              tag: "Edge • Logic",
-              desc: "Por vir de fora ou ter um ponto de vista incomum, traz perspectivas inéditas para os problemas. Concede um Edge (vantagem) em testes de Logic ao se deparar com algo pela primeira vez."
-            },
-            {
-              en: "Glibness",
-              pt: "Lábia",
-              tag: "Edge • Ego",
-              desc: "Consegue puxar conversa com qualquer um e convencê-los a ajudar. Concede um Edge (vantagem) em testes de Ego para persuadir personagens com quem esteja falando pela primeira vez."
-            },
-            {
-              en: "God Heritage",
-              pt: "Herança Divina",
-              tag: "Edge • Domínio",
-              desc: "O personagem (ou um ancestral) é um deus de algo específico. Concede um Edge (vantagem) ao realizar ações ou interagir com coisas relacionadas diretamente ao domínio de que ele é deus."
-            },
-            {
-              en: "Leverage",
-              pt: "Influência / Chantagear",
-              tag: "Edge • Logic/Ego",
-              desc: "Sabe descobrir o que as pessoas querem e usar isso a seu favor. Concede um Edge (vantagem) em testes de Logic para investigar pessoas e em testes de Ego para persuadir pessoas investigadas por ele."
-            },
-            {
-              en: "Stranger",
-              pt: "Estranho",
-              tag: "Trouble • Karma",
-              isTrouble: true,
-              desc: "O personagem não entende os costumes locais. Ele sofre Trouble (desvantagem) em testes feitos para decifrar costumes locais ou ao tentar se passar por um habitante local. Por ser uma limitação, rende Karma quando atrapalhar o personagem."
-            }
+            { id: "tr_combat_reflexes", en: "Combat Reflexes", pt: "Reflexos de Combate", tag: "+1 Reação", desc: "Concede 1 reação adicional por rodada." },
+            { id: "tr_connections", en: "Connections: Outsiders", pt: "Conexões: Forasteiros", tag: "Social", desc: "Conhece contatos de outros reinos/dimensões; Teste de Ego para pistas, informações ou recursos." },
+            { id: "tr_enhanced_physique", en: "Enhanced Physique", pt: "Físico Aprimorado", tag: "+1 Tamanho", desc: "Conta como 1 categoria de tamanho maior para levantar, carregar, brandir e arremessar (não acumula); Vantagem em Corpo a Corpo fora de combate." },
+            { id: "tr_dealmaker", en: "Dealmaker", pt: "Negociador", tag: "Social", desc: "Vantagem (Edge) em testes para fechar acordos e negociações." },
+            { id: "tr_font_of_information", en: "Font of Information", pt: "Fonte de Informação", tag: "Conhecimento", desc: "Vantagem (Edge) em testes de Lógica sobre conhecimento geral." },
+            { id: "tr_fresh_eyes", en: "Fresh Eyes", pt: "Olhar Novo", tag: "Percepção", desc: "Vantagem (Edge) em testes de Lógica diante de algo pela primeira vez." },
+            { id: "tr_glibness", en: "Glibness", pt: "Lábia", tag: "Social", desc: "Vantagem (Edge) em Ego para convencer quem acabou de conhecer." },
+            { id: "tr_god_heritage", en: "God Heritage", pt: "Herança Divina", tag: "Mítico", desc: "Deus da Trapaça (Asgardiano); Vantagem ao lidar com o domínio de que é deus." },
+            { id: "tr_leverage", en: "Leverage", pt: "Alavancagem", tag: "Espionagem", desc: "Vantagem em Lógica para investigar pessoas e em Ego para persuadir quem investigou." },
+            { id: "tr_stranger", en: "Stranger", pt: "Estranho", tag: "Trouble • Karma", isTrouble: true, desc: "Desvantagem ao decifrar costumes locais ou passar por morador; rende Karma quando atrapalha." }
           ],
           tags: [
-            {
-              en: "Public Identity",
-              pt: "Identidade Pública",
-              tag: "Rótulo",
-              desc: "A identidade real do herói é de conhecimento público. Torna mais fácil pedir ajuda a amigos, autoridades ou ao público, mas facilita para que inimigos o encontrem e ameacem quem ele ama."
-            },
-            {
-              en: "Sorcerous",
-              pt: "Feiticeiro / Místico",
-              tag: "Pré-requisito",
-              desc: "O personagem dedicou-se ao estudo da magia tradicional (feitiçaria). Funciona como pré-requisito para selecionar e usar feitiços do Power Set de Sorcery."
-            },
-            {
-              en: "Supernatural",
-              pt: "Sobrenatural",
-              tag: "Origem Mística",
-              desc: "Identifica que os poderes do personagem têm origem mística ou mágica. Interage com poderes que detectam ou afetam a magia (como Sense Supernatural)."
-            },
-            {
-              en: "Worshipped",
-              pt: "Cultuado",
-              tag: "Divindade",
-              desc: "O personagem é venerado e adorado como uma divindade por um grupo de seguidores ou fiéis. Isso permite obter favores, devotos e respeito narrativo de seus cultuadores."
-            }
+            { id: "tag_allspeak", en: "Allspeak", pt: "Língua-Mãe / Allspeak", tag: "Mítico", desc: "Entende qualquer idioma falado e é entendido por todos ao falar (regra oficial de origens Míticas)." },
+            { id: "tag_public_identity", en: "Public Identity", pt: "Identidade Pública", tag: "Identidade", desc: "Identidade real conhecida publicamente; facilita aliados, mas expõe entes queridos." },
+            { id: "tag_sorcerous", en: "Sorcerous", pt: "Feiticeiro", tag: "Magia", desc: "Estudioso da feitiçaria tradicional; pré-requisito para poderes de Magic: Sorcery." },
+            { id: "tag_supernatural", en: "Supernatural", pt: "Sobrenatural", tag: "Magia", desc: "Natureza ou poderes ligados ao sobrenatural (detectável por Sense Supernatural)." },
+            { id: "tag_worshipped", en: "Worshipped", pt: "Adorado", tag: "Mítico", desc: "Venerado como divindade por mortais ou reinos." }
           ],
           attributes: [
-            {
-              id: "melee",
-              label: "CORPO A CORPO",
-              ability: 0,
-              defense: 10,
-              nonCombat: 0,
-              desc: "Força física, combate desarmado, ataques com adagas/armas brancas e disputas de agarrar ou empurrar."
-            },
-            {
-              id: "agility",
-              label: "AGILIDADE",
-              ability: 3,
-              defense: 13,
-              nonCombat: 3,
-              desc: "Reflexos, esquiva, ataques à distância, acrobacia, furtividade e precisão manual."
-            },
-            {
-              id: "resilience",
-              label: "RESILIÊNCIA",
-              ability: 3,
-              defense: 13,
-              nonCombat: 3,
-              desc: "Vigor físico, resistência a venenos, fadiga e impacto direto na reserva de Saúde (30 × Resiliência = 90)."
-            },
-            {
-              id: "vigilance",
-              label: "VIGILÂNCIA",
-              ability: 6,
-              defense: 16,
-              nonCombat: 6,
-              desc: "Percepção, iniciativa, atenção a emboscadas e reserva de Focus (30 × Vigilância = 180)."
-            },
-            {
-              id: "ego",
-              label: "EGO",
-              ability: 7,
-              defense: 17,
-              nonCombat: 7,
-              desc: "Força de vontade, carisma, persuasão, enganação e o principal atributo ofensivo para magias e ilusões de Loki."
-            },
-            {
-              id: "logic",
-              label: "LÓGICA",
-              ability: 3,
-              defense: 13,
-              nonCombat: 3,
-              desc: "Intelecto, dedução, tática, conhecimento arcano e capacidade de investigar pessoas e mistérios."
-            }
+            { id: "melee", label: "CORPO A CORPO", ability: 0, defense: 10, nonCombat: 0, desc: "Força física, combate desarmado, ataques com adagas/armas brancas e disputas de agarrar ou empurrar." },
+            { id: "agility", label: "AGILIDADE", ability: 3, defense: 13, nonCombat: 3, desc: "Reflexos, esquiva, ataques à distância, acrobacia, furtividade e precisão manual." },
+            { id: "resilience", label: "RESILIÊNCIA", ability: 3, defense: 13, nonCombat: 3, desc: "Vigor físico, resistência a venenos, fadiga e impacto direto na reserva de Saúde (30 × Resiliência = 90)." },
+            { id: "vigilance", label: "VIGILÂNCIA", ability: 6, defense: 16, nonCombat: 6, desc: "Percepção, iniciativa, atenção a emboscadas e reserva de Focus (30 × Vigilância = 180)." },
+            { id: "ego", label: "EGO", ability: 7, defense: 17, nonCombat: 7, desc: "Força de vontade, carisma, persuasão, enganação e o principal atributo ofensivo para magias e ilusões de Loki." },
+            { id: "logic", label: "LÓGICA", ability: 3, defense: 13, nonCombat: 3, desc: "Intelecto, dedução, tática, conhecimento arcano e capacidade de investigar pessoas e mistérios." }
           ],
           powerGroups: [
             {
-              title: "MAGIC BASIC",
+              title: "MAGIC: BASIC & SORCERY",
               iconKey: "magic",
               powers: [
                 {
-                  name: "SENSE SUPERNATURAL",
-                  cost: 0,
-                  action: "Padrão",
-                  range: "Linha de Visão / Área",
-                  desc: "Permite perceber a presença de energias místicas, artefatos encantados, portais dimensionais e criaturas sobrenaturais nas proximidades."
+                  id: "pwr_sense_supernatural", name: "Sense Supernatural", set: "Magic: Basic", minRank: 1, pre: "Nenhum",
+                  cost: 0, action: "Padrão", duration: "Concentração", range: "100 casas × P (400 casas)", conc: true, usesConcentration: true,
+                  grid: { rangePerRank: 100 },
+                  desc: "Sente pessoas, lugares ou objetos sobrenaturais a até 100 casas × P (400 casas no P 4). Contra ocultos: Ego vs Def Vigilância (SF identifica Cursed/Demonic)."
                 },
                 {
-                  name: "DISPEL SPELL",
-                  cost: 5,
-                  action: "Padrão",
-                  range: "10 espaços",
-                  desc: "Dissipa ou cancela um feitiço ativo ou efeito mágico em andamento mediante teste de Ego contra a Defesa de Ego do conjurador."
+                  id: "pwr_flames_of_the_faltine", name: "Flames of the Faltine", set: "Magic: Sorcery", minRank: 2, pre: "Tag Sorcerous, P 2",
+                  cost: 5, action: "Padrão", duration: "Instantânea", range: "10 casas (15 m) • LoS",
+                  grid: { rangeSpaces: 10, los: true, conditions: ["Em Chamas: 5 dano/rodada (SF)"] },
+                  desc: "Dispara chamas místicas contra 1 alvo na LoS até 10 casas (Ego vs Def Agilidade). Sucesso = dano normal; SF = dano dobrado + 5 dano no fim de cada rodada até apagar as chamas.",
+                  attack: { attr: "ego", vsDefense: "Agilidade", damageType: "health", damageLabel: "Saúde (Fogo)", canBoostWithFocus: false, halfOnNormal: false, defaultMode: "normal", fantasticEffect: "Dano dobrado + Em Chamas (5 de dano ao fim de cada rodada até gastar ação para apagar)." }
                 },
                 {
-                  name: "MAGIS (SOURCE)",
-                  cost: 0,
-                  action: "Passiva",
-                  range: "Pessoal",
-                  desc: "Canaliza energia arcana diretamente da fonte mística, habilitando a conjuração de feitiços avançados e reduzindo interferências menores."
+                  id: "pwr_winds_of_watoomb", name: "Winds of Watoomb", set: "Magic: Sorcery", minRank: 2, pre: "Tag Sorcerous, P 2",
+                  cost: 10, action: "Padrão ou Reação", duration: "Concentração", range: "Área raio 10 casas × P ao redor", conc: true, usesConcentration: true,
+                  grid: { areaType: "circle", areaRadiusPerRank: 10, areaSelf: true, conditions: ["½ Movimento inimigos", "Dissipa névoa/fumaça"] },
+                  desc: "Ventos rodopiantes ao redor (10 casas × P; 40 casas no P 4): reduz pela metade o movimento de inimigos na área e dissipa névoa/fumaça (Ego com Edge vs Def Ego do controlador; SF derruba). Como reação, transfere dano excedente de Shield of the Seraphim para o Foco."
                 },
                 {
-                  name: "FLAMES OF THE FALTINE",
-                  cost: 5,
-                  action: "Padrão",
-                  range: "10 espaços",
-                  desc: "Conjura chamas místicas etéreas contra um alvo (Ego vs Defesa de Agilidade), causando dano de Saúde (Fogo). Permite gastar Focus extra para ampliar o bônus de dano (+1 a cada 2 Focus).",
-                  attack: {
-                    attr: "ego",
-                    vsDefense: "Agilidade",
-                    damageType: "health",
-                    damageLabel: "Saúde (Fogo)",
-                    canBoostWithFocus: true,
-                    halfOnNormal: false,
-                    defaultMode: "normal",
-                    fantasticEffect: "Alvo pega fogo e sofre 5 de dano de Saúde por turno até apagar as chamas."
-                  }
-                },
-                {
-                  name: "WINDS OF WATOOMB",
-                  cost: 5,
-                  action: "Padrão",
-                  range: "Cone / 10 espaços",
-                  desc: "Invoca uma rajada de ventos místicos que afasta inimigos, dissipa névoas ou projéteis e pode derrubar alvos que falhem em resistir (controle tático, sem dano direto)."
+                  id: "pwr_dispel_spell", name: "Dispel Spell", set: "Magic: Sorcery", minRank: 4, pre: "Tag Sorcerous, P 4",
+                  cost: 15, action: "Padrão", duration: "Instantânea", range: "LoS (alvo concentrando magia)",
+                  grid: { los: true, conditions: ["Quebra Conc. Mágica", "Quebra TODA Conc. (SF)"] },
+                  attack: { attr: "ego", vsDefense: "Ego", noDamage: true, defaultMode: "normal", fantasticEffect: "Quebra TODA a concentração ativa do alvo imediatamente." },
+                  desc: "Teste de Ego vs Def Ego de alvo mantendo um poder mágico de concentração. Sucesso: quebra a concentração naquele poder. SF: quebra TODA a concentração do alvo."
                 }
               ]
             },
             {
-              title: "HEALER",
-              iconKey: "healer",
+              title: "HEALING",
+              iconKey: "heal",
               powers: [
                 {
-                  name: "HEALING HANDS",
-                  cost: 5,
-                  action: "Padrão",
-                  range: "Toque",
-                  desc: "Canaliza energia restauradora pelas mãos para recuperar pontos de Saúde de um aliado tocado (ou de si mesmo), aliviando ferimentos recentes.",
-                  healing: {
-                    defaultAmount: 15
-                  }
+                  id: "pwr_healing_hands", name: "Healing Hands", set: "Healing", minRank: 3, pre: "Let's Go, P 3",
+                  cost: 10, costText: "10+ Foco (mín. 10)", action: "Padrão", duration: "Instantânea", range: "Toque (Reach)",
+                  grid: { rangeSpaces: 1 },
+                  desc: "Cura uma criatura tocada: para cada 1 Foco gasto (mínimo 10 Foco, máximo 5×P), o alvo recupera 1 ponto de Saúde até o máximo.",
+                  healing: { ratioHealthPerFocus: 1, minFocus: 10, defaultAmount: 10 }
                 }
               ]
             },
             {
-              title: "ILUSION",
+              title: "ILLUSION",
               iconKey: "illusion",
               powers: [
                 {
-                  name: "ILLUMINATION",
-                  cost: 0,
-                  action: "Padrão",
-                  range: "10 espaços",
-                  desc: "Cria esferas ou focos de luz ilusória controlável para iluminar áreas escuras, sinalizar ou distrair observadores."
+                  id: "pwr_illumination", name: "Illumination", set: "Illusion", minRank: 1, pre: "Nenhum",
+                  cost: 0, action: "Padrão", duration: "Concentração", range: "50 casas (75 m) • LoS", conc: true, usesConcentration: true,
+                  grid: { rangeSpaces: 50, los: true },
+                  desc: "Ilumina intensamente um objeto ou ponto na LoS até 50 casas. Mantém concentração mesmo saindo do alcance ou perdendo LoS."
                 },
                 {
-                  name: "INVISIBILITY",
-                  cost: 5,
-                  action: "Padrão / Concentração",
-                  range: "Pessoal",
-                  usesConcentration: true,
-                  desc: "Dobra a luz ao redor de Loki, tornando-o completamente invisível enquanto mantiver concentração ou até realizar um ataque direto."
+                  id: "pwr_static_illusion", name: "Static Illusion", set: "Illusion", minRank: 1, pre: "Illumination",
+                  cost: 5, action: "Padrão", duration: "Concentração", range: "50 casas (75 m) • LoS", conc: true, usesConcentration: true,
+                  grid: { rangeSpaces: 50, los: true },
+                  desc: "Cria ilusão apenas visual e estática (até +3 tamanhos) na LoS até 50 casas. Quebra se >50 casas ou sem LoS. Descrer: Lógica vs Def Ego."
                 },
                 {
-                  name: "ANIMATED ILLUSION",
-                  cost: 5,
-                  action: "Padrão / Concentração",
-                  range: "10 espaços",
-                  usesConcentration: true,
-                  desc: "Projeta uma ilusão visual e sonora em movimento realista (como um duplo, criatura ou cena inteira) que reage sob seu comando."
+                  id: "pwr_animated_illusion", name: "Animated Illusion", set: "Illusion", minRank: 2, pre: "Static Illusion, P 2",
+                  cost: 5, action: "Padrão", duration: "Concentração", range: "50 casas (75 m) • LoS", conc: true, usesConcentration: true,
+                  grid: { rangeSpaces: 50, los: true },
+                  desc: "Cria ilusão exclusivamente visual e móvel (até +4 tamanhos) na LoS até 50 casas. Quebra se >50 casas ou sem LoS."
                 },
                 {
-                  name: "EXTEND INVISIBILITY",
-                  cost: 5,
-                  action: "Padrão / Concentração",
-                  range: "Toque",
-                  usesConcentration: true,
-                  desc: "Estende o véu da invisibilidade para cobrir um objeto grande ou outro aliado próximo."
+                  id: "pwr_grand_illusion", name: "Grand Illusion", set: "Illusion", minRank: 3, pre: "Animated Illusion, P 3",
+                  cost: 10, action: "Padrão", duration: "Concentração", range: "50 casas (75 m) • LoS", conc: true, usesConcentration: true,
+                  grid: { rangeSpaces: 50, los: true },
+                  desc: "Cria ilusão visual e sonora móvel (até +5 tamanhos) na LoS até 50 casas. Quebra se >50 casas ou sem LoS."
                 },
                 {
-                  name: "FLARE",
-                  cost: 5,
-                  action: "Padrão",
-                  range: "10 espaços",
-                  desc: "Dispara um clarão repentino de luz ilusória que ofusca e impõe Trouble em ataques e percepção aos inimigos atingidos."
+                  id: "pwr_mirror_images", name: "Mirror Images", set: "Illusion", minRank: 3, pre: "Animated Illusion, P 3",
+                  cost: 10, action: "Padrão", duration: "Concentração", range: "Até 10 casas (cópias)", conc: true, usesConcentration: true,
+                  grid: { rangeSpaces: 10, areaType: "circle", areaRadius: 10, areaSelf: true },
+                  desc: "Cria 1 duplicata visual e sonora por P (4 no P 4), movendo-se até 2 casas de imediato (pode trocar de lugar). Cópias vão até 10 casas; acerto destrói uma cópia; termina se você acertar alguém."
                 },
                 {
-                  name: "GRAND ILLUSION",
-                  cost: 15,
-                  action: "Padrão / Concentração",
-                  range: "Área Ampla",
-                  usesConcentration: true,
-                  desc: "Altera a percepção de todo um ambiente com visão, som, cheiro e textura convincentes, capaz de enganar múltiplos inimigos simultaneamente."
+                  id: "pwr_invisibility", name: "Invisibility", set: "Illusion", minRank: 2, pre: "P 2",
+                  cost: 5, action: "Padrão", duration: "Concentração", range: "Pessoal", conc: true, usesConcentration: true,
+                  grid: { conditions: ["Invisível (Edge furtividade)"] },
+                  desc: "Fica invisível: Edge em Agilidade para se esgueirar e inimigos têm Trouble em Vigilância para perceber (parado, só quem procura ativamente testa)."
                 },
                 {
-                  name: "GROUP INVISIBILITY",
-                  cost: 10,
-                  action: "Padrão / Concentração",
-                  range: "Aliados Próximos",
-                  usesConcentration: true,
-                  desc: "Oculta Loki e seus aliados próximos sob o mesmo manto de invisibilidade para infiltrações ou retiradas estratégicas."
+                  id: "pwr_extend_invisibility", name: "Extend Invisibility", set: "Illusion", minRank: 2, pre: "Invisibility",
+                  cost: 10, action: "Padrão", duration: "Concentração", range: "Toque (Reach)", conc: true, usesConcentration: true,
+                  grid: { rangeSpaces: 1 },
+                  desc: "Torna invisível 1 pessoa ou objeto ao alcance (até +P tamanhos acima do usuário)."
                 },
                 {
-                  name: "MIRROR IMAGES",
-                  cost: 5,
-                  action: "Padrão / Concentração",
-                  range: "Pessoal",
-                  usesConcentration: true,
-                  desc: "Cria múltiplas duplicatas ilusórias ao redor de Loki que imitam seus movimentos, confundindo atacantes e desviando golpes diretos."
+                  id: "pwr_group_invisibility", name: "Group Invisibility", set: "Illusion", minRank: 4, pre: "Extend Invisibility, P 4",
+                  cost: 15, action: "Padrão", duration: "Concentração", range: "Grupo (até Def Ego alvos)", conc: true, usesConcentration: true,
+                  desc: "Torna invisível até 1 alvo por ponto da sua Def Ego (17 para Loki), cada alvo até +P categorias de tamanho acima."
                 },
                 {
-                  name: "SILENCE SELF",
-                  cost: 5,
-                  action: "Padrão / Concentração",
-                  range: "Pessoal",
-                  usesConcentration: true,
-                  desc: "Abafa completamente qualquer som produzido por Loki (passos, voz, equipamentos), garantindo vantagem em aproximações furtivas."
+                  id: "pwr_silence_self", name: "Silence Self", set: "Illusion", minRank: 2, pre: "Illumination, P 2",
+                  cost: 5, action: "Padrão", duration: "Concentração", range: "Pessoal", conc: true, usesConcentration: true,
+                  desc: "Não produz som algum salvo se quiser. Edge em Agilidade para furtividade e inimigos têm Trouble em Vigilância."
                 },
                 {
-                  name: "STATIC ILLUSION",
-                  cost: 5,
-                  action: "Padrão",
-                  range: "10 espaços",
-                  desc: "Cria uma imagem parada tridimensional (parede falsa, porta, objeto ou camuflagem) que permanece estável sem exigir esforço contínuo."
+                  id: "pwr_flare", name: "Flare", set: "Illusion", minRank: 3, pre: "Illumination, P 3",
+                  cost: 10, action: "Padrão", duration: "Instantânea", range: "Área raio 5 casas ao redor",
+                  grid: { areaType: "circle", areaRadius: 5, areaSelf: true, conditions: ["Cego 1 turno", "Dano normal (SF)"] },
+                  attack: { attr: "ego", vsDefense: "Vigilância", damageType: "health", damageLabel: "Saúde (somente SF)", defaultMode: "normal", fantasticEffect: "Além de Cegar por 1 turno, o clarão causa dano normal a cada inimigo atingido." },
+                  desc: "Teste único de Ego vs Def Vigilância de cada inimigo a até 5 casas ao redor. Sucesso: Cego por 1 turno. SF: também causa dano normal."
                 }
               ]
             }
           ],
           concentrationOptions: [
-            "Concentração Geral",
-            "INVISIBILITY",
-            "ANIMATED ILLUSION",
-            "EXTEND INVISIBILITY",
-            "GRAND ILLUSION",
-            "GROUP INVISIBILITY",
-            "MIRROR IMAGES",
-            "SILENCE SELF"
+            "Sense Supernatural",
+            "Winds of Watoomb",
+            "Illumination",
+            "Static Illusion",
+            "Animated Illusion",
+            "Grand Illusion",
+            "Mirror Images",
+            "Invisibility",
+            "Extend Invisibility",
+            "Group Invisibility",
+            "Silence Self",
+            "Outro efeito contínuo"
           ]
         },
 
@@ -591,210 +481,105 @@
             health: 0,
             focus: 0
           },
-          defaultVitals: { saude: 60, saudeMax: 60, focus: 120, focusMax: 120, karma: 1 },
-          defaultConcPower: "OPERATIONS CENTER",
+          defaultVitals: { saude: 60, saudeMax: 60, focus: 120, focusMax: 120, karma: 4 },
+          defaultConcPower: "Operations Center",
+          defaultPowerIds: [
+            "pwr_elemental_burst_force",
+            "pwr_elemental_blast_force",
+            "pwr_elemental_ricochet_force",
+            "pwr_elemental_push_force",
+            "pwr_supernova_force",
+            "pwr_battle_plan",
+            "pwr_focus_fire",
+            "pwr_change_of_plans",
+            "pwr_combat_support",
+            "pwr_operations_center",
+            "pwr_do_this_all_day",
+            "pwr_inspiration",
+            "pwr_accuracy_4"
+          ],
+          defaultTraitIds: [
+            "tr_combat_reflexes",
+            "tr_determination",
+            "tr_presence",
+            "tr_situational_awareness",
+            "tr_connections",
+            "tr_tech_reliance"
+          ],
+          defaultTagIds: [
+            "tag_x_gene",
+            "tag_heroic",
+            "tag_hounded",
+            "tag_krakoan",
+            "tag_authority",
+            "tag_public_identity",
+            "tag_vision_issues"
+          ],
+          defaultItemIds: ["itm_quartz_visor"],
           traits: [
-            {
-              en: "Combat Reflexes",
-              pt: "Reflexos de Combate",
-              tag: "+1 Reação",
-              desc: "Treinamento intenso na Sala de Perigo permite reagir instantaneamente durante combates. Concede 1 reação adicional a cada turno."
-            },
-            {
-              en: "Determination",
-              pt: "Determinação",
-              tag: "Vontade Férrea",
-              desc: "Scott raramente recua mesmo quando tudo parece perdido. Concede Edge em testes para resistir a intimidação, medo ou controle mental."
-            },
-            {
-              en: "Presence",
-              pt: "Presença de Líder",
-              tag: "Edge • Ego",
-              desc: "Impõe respeito natural no campo de batalha. Concede Edge em testes de Ego voltados a comandar, coordenar ou inspirar aliados."
-            },
-            {
-              en: "Situational Awareness",
-              pt: "Consciência Situacional",
-              tag: "Edge • Iniciativa",
-              desc: "Analisa ângulos, cobertura e movimentação inimiga em segundos. Concede Edge em testes de Iniciativa e Percepção tática."
-            },
-            {
-              en: "Connections: Super Heroes",
-              pt: "Conexões: X-Men / Heróis",
-              tag: "Contato",
-              desc: "Possui acesso direto à rede dos X-Men e aliados mutantes para obter transporte, informações estratégicas ou reforços."
-            },
-            {
-              en: "Gear Reliance: Visor",
-              pt: "Dependência: Visor de Quartzo-Rubi",
-              tag: "Trouble • Karma",
-              isTrouble: true,
-              desc: "Seus olhos emitem rajadas concussivas ininterruptas sempre que abertos sem o visor ou óculos de quartzo-rubi. Perder ou ter o visor danificado gera complicações severas (e rende Karma)."
-            }
+            { id: "tr_combat_reflexes", en: "Combat Reflexes", pt: "Reflexos de Combate", tag: "+1 Reação", desc: "Concede 1 reação adicional por rodada." },
+            { id: "tr_determination", en: "Determination", pt: "Determinação", tag: "Vontade", desc: "Quando Desmoralizado (Foco 0), não sofre Desvantagem em todas as ações (ainda não mantém concentração nem gasta Foco)." },
+            { id: "tr_presence", en: "Presence", pt: "Presença", tag: "Liderança", desc: "Vantagem (Edge) em Ego para atrair atenção ou inspirar pessoas a agirem por vontade própria." },
+            { id: "tr_situational_awareness", en: "Situational Awareness", pt: "Consciência Situacional", tag: "Iniciativa (E)", desc: "Vantagem (Edge) em todos os testes de Iniciativa." },
+            { id: "tr_connections", en: "Connections: Super Heroes", pt: "Conexões: X-Men / Heróis", tag: "Social", desc: "Acesso à rede dos X-Men e heróis; Teste de Ego para pistas, transporte ou recursos." },
+            { id: "tr_tech_reliance", en: "Tech Reliance", pt: "Dependência: Visor de Quartzo-Rubi", tag: "Trouble • Karma", isTrouble: true, desc: "Se sofrer dano que o deixaria inconsciente, pode perder os poderes controlados pelo visor e ficar consciente com 1 Saúde (consertáveis depois)." }
           ],
           tags: [
-            {
-              en: "X-Gene",
-              pt: "Gene-X (Mutante)",
-              tag: "Origem",
-              desc: "Seus poderes são biológicos de origem mutante, interagindo com detectores de mutantes (como Sentinelas e Cérebro)."
-            },
-            {
-              en: "Heroic",
-              pt: "Heroico",
-              tag: "Conduta",
-              desc: "Age para proteger inocentes e mutantes, garantindo Karma inicial e peso narrativo ao liderar pelo exemplo."
-            },
-            {
-              en: "Hounded",
-              pt: "Perseguido",
-              tag: "Narrativo • Karma",
-              isTrouble: true,
-              desc: "Como mutante e líder dos X-Men, enfrenta preconceito, caçadores e perseguição de organizações antimutantes."
-            },
-            {
-              en: "Secret / Codename",
-              pt: "Líder de Campo",
-              tag: "Autoridade",
-              desc: "Reconhecido mundialmente como o estrategista-chefe de campo dos X-Men, inspirando confiança em aliados e cautela em vilões."
-            }
+            { id: "tag_x_gene", en: "X-Gene", pt: "Gene X", tag: "Mutante", desc: "Possui o Gene X mutante que manifesta superpoderes naturais." },
+            { id: "tag_heroic", en: "Heroic", pt: "Heroico", tag: "Karma = P", desc: "Age como herói, evita força letal (Holding Back) e começa com Karma igual ao Patamar (4)." },
+            { id: "tag_hounded", en: "Hounded", pt: "Perseguido", tag: "Desafiador", isTrouble: true, desc: "Pertence a um grupo perseguido por preconceito (mutantes); rende Karma quando complica a cena." },
+            { id: "tag_krakoan", en: "Krakoan", pt: "Krakoano", tag: "Mutante", desc: "Ligação e cidadania com a nação mutante de Krakoa." },
+            { id: "tag_authority", en: "Authority", pt: "Autoridade", tag: "Liderança", desc: "Reconhecido como comandante de campo dos X-Men." },
+            { id: "tag_public_identity", en: "Public Identity", pt: "Identidade Pública", tag: "Identidade", desc: "Identidade conhecida publicamente." },
+            { id: "tag_vision_issues", en: "Vision Issues", pt: "Problemas de Visão", tag: "Desafiador", isTrouble: true, desc: "Sem o visor de quartzo-rubi, suas rajadas ópticas disparam ininterruptamente ao abrir os olhos." }
           ],
           attributes: [
-            {
-              id: "melee",
-              label: "CORPO A CORPO",
-              ability: 2,
-              defense: 12,
-              nonCombat: 2,
-              desc: "Treinamento marcial sólido dos X-Men para combate corpo a corpo, desarmes e defesa pessoal."
-            },
-            {
-              id: "agility",
-              label: "AGILIDADE",
-              ability: 5,
-              defense: 15,
-              nonCombat: 9,
-              desc: "Principal atributo ofensivo das rajadas ópticas de Ciclope. Com Accuracy 1–4, recebe +4 no Multiplicador de Dano de Agilidade (Rank + 4) e +4 em testes Fora de Combate (5 + 4 = 9)."
-            },
-            {
-              id: "resilience",
-              label: "RESILIÊNCIA",
-              ability: 2,
-              defense: 12,
-              nonCombat: 2,
-              desc: "Resistência física e fôlego em batalhas prolongadas (Saúde base: 30 × Resiliência = 60; sustentada por Do This All Day)."
-            },
-            {
-              id: "vigilance",
-              label: "VIGILÂNCIA",
-              ability: 4,
-              defense: 14,
-              nonCombat: 4,
-              desc: "Atenção tática, iniciativa no campo de batalha e reserva de Focus (30 × Vigilância = 120)."
-            },
-            {
-              id: "ego",
-              label: "EGO",
-              ability: 5,
-              defense: 15,
-              nonCombat: 5,
-              desc: "Liderança firme, disciplina mental e atributo central para poderes de Tactics e comando de esquadrão."
-            },
-            {
-              id: "logic",
-              label: "LÓGICA",
-              ability: 3,
-              defense: 13,
-              nonCombat: 3,
-              desc: "Cálculo instantâneo de ângulos de ricochete, leitura espacial e planejamento estratégico."
-            }
+            { id: "melee", label: "CORPO A CORPO", ability: 2, defense: 12, nonCombat: 2, desc: "Treinamento marcial sólido dos X-Men para combate corpo a corpo, desarmes e defesa pessoal." },
+            { id: "agility", label: "AGILIDADE", ability: 5, defense: 15, nonCombat: 9, desc: "Principal atributo ofensivo das rajadas ópticas. Com Accuracy 4, soma +4 ao Multiplicador de Dano de Agilidade (Rank + 4) e +4 Fora de Combate." },
+            { id: "resilience", label: "RESILIÊNCIA", ability: 2, defense: 12, nonCombat: 2, desc: "Resistência física e fôlego em batalhas prolongadas (Saúde base: 30 × Resiliência = 60)." },
+            { id: "vigilance", label: "VIGILÂNCIA", ability: 4, defense: 14, nonCombat: 4, desc: "Atenção tática, iniciativa no campo de batalha (com Edge por Situational Awareness) e reserva de Focus (120)." },
+            { id: "ego", label: "EGO", ability: 5, defense: 15, nonCombat: 5, desc: "Liderança firme, disciplina mental e atributo para Supernova e Elemental Push." },
+            { id: "logic", label: "LÓGICA", ability: 3, defense: 13, nonCombat: 3, desc: "Cálculo instantâneo de ângulos de ricochete, leitura espacial e planejamento estratégico." }
           ],
           powerGroups: [
             {
-              title: "ELEMENTAL",
+              title: "ELEMENTAL CONTROL (FORCE)",
               iconKey: "elemental",
               powers: [
                 {
-                  name: "ELEMENTAL BURST",
-                  cost: 0,
-                  action: "Padrão",
-                  range: "10 espaços",
-                  desc: "Dispara uma rajada óptica concussiva precisa de energia rubi (Agilidade vs Defesa de Agilidade), aplicando o multiplicador completo de Accuracy 1–4.",
-                  attack: {
-                    attr: "agility",
-                    vsDefense: "Agilidade",
-                    damageType: "health",
-                    damageLabel: "Saúde (Força/Energia)",
-                    canBoostWithFocus: false,
-                    halfOnNormal: false,
-                    defaultMode: "normal",
-                    fantasticEffect: "Impacto concussivo: alvo sofre Trouble em todas as ações por 1 rodada."
-                  }
+                  id: "pwr_elemental_burst_force", name: "Elemental Burst (Force)", set: "Elemental Control", minRank: 1, pre: "Nenhum",
+                  cost: 0, action: "Padrão", duration: "Instantânea", range: "10 casas (15 m) • LoS",
+                  grid: { rangeSpaces: 10, los: true, conditions: ["Trouble em todas ações (SF)"] },
+                  desc: "Ataque à distância (Agilidade vs Def Agilidade) em LoS até 10 casas (até 20 casas com Trouble). SF = dano dobrado + Force (Trouble por 1 rodada).",
+                  attack: { attr: "agility", vsDefense: "Agilidade", damageType: "health", damageLabel: "Saúde (Force)", canBoostWithFocus: false, halfOnNormal: false, defaultMode: "normal", fantasticEffect: "Dano dobrado + Force: alvo sofre Desvantagem (Trouble) em todas as ações por 1 rodada." }
                 },
                 {
-                  name: "ELEMENTAL BLAST",
-                  cost: 5,
-                  action: "Padrão",
-                  range: "10 espaços (Área)",
-                  desc: "Abre a fenda do visor para liberar uma explosão óptica ampla (Agilidade com Edge vs Defesa de Agilidade). Permite gastar Focus extra para ampliar o bônus de dano (+1 a cada 2 Focus).",
-                  attack: {
-                    attr: "agility",
-                    vsDefense: "Agilidade",
-                    damageType: "health",
-                    damageLabel: "Saúde (Força/Energia)",
-                    canBoostWithFocus: true,
-                    halfOnNormal: false,
-                    defaultMode: "edge",
-                    fantasticEffect: "Explosão concussiva: dano dobrado e alvos sofrem Trouble em todas as ações por 1 rodada."
-                  }
+                  id: "pwr_elemental_blast_force", name: "Elemental Blast (Force)", set: "Elemental Control", minRank: 2, pre: "Elemental Burst, P 2",
+                  cost: 5, costText: "5+ Foco", action: "Padrão", duration: "Instantânea", range: "10 casas (15 m) • LoS (alvo único)",
+                  grid: { rangeSpaces: 10, los: true, conditions: ["Trouble em todas ações (SF)"] },
+                  desc: "Ataque à distância com Edge contra 1 inimigo na LoS (10 casas). Soma +1 ao bônus de dano de Agilidade a cada 2 Foco gastos (máx. 5×P). SF = dobro do dano total + Force.",
+                  attack: { attr: "agility", vsDefense: "Agilidade", damageType: "health", damageLabel: "Saúde (Force)", canBoostWithFocus: true, halfOnNormal: false, defaultMode: "edge", fantasticEffect: "Dano total dobrado + Force: Trouble em todas as ações por 1 rodada." }
                 },
                 {
-                  name: "ELEMENTAL RICOCHET",
-                  cost: 5,
-                  action: "Padrão",
-                  range: "10 espaços",
-                  desc: "Calcula ângulos perfeitos para ricochetear a rajada óptica em paredes, tetos ou objetos (Agilidade vs Defesa de Agilidade), ignorando cobertura.",
-                  attack: {
-                    attr: "agility",
-                    vsDefense: "Agilidade",
-                    damageType: "health",
-                    damageLabel: "Saúde (Força/Energia)",
-                    canBoostWithFocus: false,
-                    halfOnNormal: false,
-                    defaultMode: "normal",
-                    fantasticEffect: "Ricochete perfeito: dano dobrado e dispara um ataque adicional imediato contra outro alvo."
-                  }
+                  id: "pwr_elemental_ricochet_force", name: "Elemental Ricochet (Force)", set: "Elemental Control", minRank: 3, pre: "Elemental Burst, P 3",
+                  cost: 10, action: "Padrão", duration: "Instantânea", range: "10 casas × P (40 casas) • LoS",
+                  grid: { rangePerRank: 10, los: true, conditions: ["Ricochete em cadeia (SF)"] },
+                  desc: "Ataque à distância até 10 casas × P (40 casas no P 4). Em SF, o raio ricocheteia para outro alvo na LoS (somando a distância entre alvos ao alcance), repetindo até não tirar SF.",
+                  attack: { attr: "agility", vsDefense: "Agilidade", damageType: "health", damageLabel: "Saúde (Force)", canBoostWithFocus: false, halfOnNormal: false, defaultMode: "normal", fantasticEffect: "Ricocheteia para outro alvo na LoS somando o alcance extra — repita enquanto tirar SF!" }
                 },
                 {
-                  name: "ELEMENTAL PUSH",
-                  cost: 5,
-                  action: "Padrão",
-                  range: "10 espaços",
-                  desc: "Projeta um feixe largo de pura força cinética (Ego vs Defesa de Agilidade) capaz de empurrar, arremessar para trás e derrubar inimigos sem dano letal direto.",
-                  attack: {
-                    attr: "ego",
-                    vsDefense: "Agilidade",
-                    noDamage: true,
-                    defaultMode: "normal",
-                    fantasticEffect: "Empurrão máximo: alvo é arremessado para longe e cai derrubado (Prone)."
-                  }
+                  id: "pwr_elemental_push_force", name: "Elemental Push (Force)", set: "Elemental Control", minRank: 3, pre: "Elemental Burst, P 3",
+                  cost: 10, action: "Padrão", duration: "Instantânea", range: "10 casas (15 m) • LoS",
+                  grid: { rangeSpaces: 10, los: true, pushPerRank: 1, conditions: ["Empurrão 1×P casas", "Caído + Dano Normal + Trouble (SF)"] },
+                  desc: "Ego vs Def Agilidade. Sucesso: move o alvo em qualquer direção até 1 casa × P (4 casas no P 4). Em SF: também causa dano normal, derruba (Caído) e aplica Force (Trouble 1 rodada).",
+                  attack: { attr: "ego", vsDefense: "Agilidade", damageType: "health", damageLabel: "Saúde (somente SF)", defaultMode: "normal", fantasticEffect: "Além do empurrão (1 casa × P), causa dano normal, deixa Caído (Prone) e aplica Force (Trouble 1 rodada)." }
                 },
                 {
-                  name: "SUPERNOVA",
-                  cost: 15,
-                  action: "Padrão",
-                  range: "Área Ampla",
-                  desc: "Libera o poder máximo das rajadas ópticas em área (Ego vs Defesa de Resiliência). Causa metade do dano em acerto comum, dano cheio + efeito em Sucesso Fantástico, e aceita Focus extra (+1 bônus a cada 2 Focus).",
-                  attack: {
-                    attr: "ego",
-                    vsDefense: "Resiliência",
-                    damageType: "health",
-                    damageLabel: "Saúde (Área)",
-                    canBoostWithFocus: true,
-                    halfOnNormal: true,
-                    defaultMode: "normal",
-                    fantasticEffect: "Onda concussiva total: causa dano regular cheio na área inteira e impõe Trouble por 1 rodada."
-                  }
+                  id: "pwr_supernova_force", name: "Supernova (Force)", set: "Elemental Control", minRank: 4, pre: "Elemental Blast, P 4",
+                  cost: 15, costText: "15+ Foco", action: "Padrão", duration: "Instantânea", range: "Área raio 10 casas ao redor",
+                  grid: { areaType: "circle", areaRadius: 10, areaSelf: true, conditions: ["½ Dano (normal)", "Dano Total + Trouble 1 rod. (SF)"] },
+                  desc: "Teste único de Ego vs Def Resiliência de todos os inimigos a até 10 casas. +1 dano de Ego por 2 Foco gastos. Sucesso = ½ dano; SF = dano total completo + Force.",
+                  attack: { attr: "ego", vsDefense: "Resiliência", damageType: "health", damageLabel: "Saúde (Área)", canBoostWithFocus: true, halfOnNormal: true, defaultMode: "normal", fantasticEffect: "Dano total completo na área inteira + Force (Trouble 1 rodada)." }
                 }
               ]
             },
@@ -803,49 +588,34 @@
               iconKey: "tactics",
               powers: [
                 {
-                  name: "INSPIRATION",
-                  cost: 5,
-                  action: "Padrão",
-                  range: "Linha de Visão",
-                  desc: "Palavras decisivas de comando que restauram a confiança de um aliado, concedendo Edge (vantagem) em sua próxima rolagem de ação."
+                  id: "pwr_battle_plan", name: "Battle Plan", set: "Tactics", minRank: 2, pre: "Inspiration, P 2",
+                  cost: 10, action: "Padrão", duration: "1 rodada", range: "Alcance auditivo (100 casas)",
+                  grid: { earshot: true, rangeSpaces: 100 },
+                  desc: "Inspira até Vigilância (4) aliados ao alcance auditivo. Todos recebem Edge em todos os Testes de Ação até o início do seu próximo turno."
                 },
                 {
-                  name: "BATTLE PLAN",
-                  cost: 5,
-                  action: "Padrão / Concentração",
-                  range: "Aliados",
-                  usesConcentration: true,
-                  desc: "Define um plano tático coordenado para a equipe. Enquanto mantiver Concentração, aliados que seguirem a manobra recebem Edge nas ações planejadas."
+                  id: "pwr_focus_fire", name: "Focus Fire", set: "Tactics", minRank: 3, pre: "Battle Plan, P 3",
+                  cost: 10, action: "Padrão", duration: "Concentração", range: "Inimigo LoS • Aliados auditivo", conc: true, usesConcentration: true,
+                  grid: { los: true, earshot: true, rangeSpaces: 100 },
+                  desc: "Indica 1 inimigo na LoS e inspira até Vigilância (4) aliados ao alcance auditivo: todos têm Edge em todos os testes contra esse inimigo enquanto você concentrar."
                 },
                 {
-                  name: "FOCUS FIRE",
-                  cost: 5,
-                  action: "Padrão",
-                  range: "Linha de Visão",
-                  desc: "Designa um alvo prioritário no campo de batalha; todos os aliados que concentrarem ataques contra esse inimigo ganham Edge para acertar."
+                  id: "pwr_change_of_plans", name: "Change of Plans", set: "Tactics", minRank: 2, pre: "Inspiration, P 2",
+                  cost: 5, action: "Reação", duration: "1 rodada", range: "Alcance auditivo",
+                  grid: { earshot: true, rangeSpaces: 100 },
+                  desc: "Gatilho: um aliado sofre Desvantagem (Trouble) em um Teste de Ação. O aliado recebe Vantagem (Edge) nesse teste."
                 },
                 {
-                  name: "CHANGE OF PLANS",
-                  cost: 5,
-                  action: "Reação",
-                  range: "Aliados",
-                  desc: "Adapta instantaneamente a estratégia diante de uma ameaça inesperada, permitindo reajustar posições ou conceder uma nova chance tática a um aliado."
+                  id: "pwr_combat_support", name: "Combat Support", set: "Tactics", minRank: 3, pre: "Change of Plans, P 3",
+                  cost: 10, action: "Padrão", duration: "1 rodada", range: "Alcance auditivo (100 casas)",
+                  grid: { earshot: true, rangeSpaces: 100 },
+                  desc: "1× por batalha: escolhe 1 aliado ao alcance auditivo. Em um Teste de Ação antes do seu próximo turno, o Dado Marvel dele mostra automaticamente 1 (Fantastic), imune a Trouble."
                 },
                 {
-                  name: "COMBAT SUPPORT",
-                  cost: 5,
-                  action: "Reação",
-                  range: "Linha de Visão",
-                  desc: "Coordena cobertura e avisos rápidos no calor da luta, auxiliando um aliado a mitigar um ataque recebido ou melhorar sua defesa."
-                },
-                {
-                  name: "OPERATIONS CENTER",
-                  cost: 10,
-                  action: "Padrão / Concentração",
-                  range: "Campo de Batalha",
-                  usesConcentration: true,
-                  signature: true,
-                  desc: "★ PODER DE DESTAQUE: Transforma Ciclope no cérebro tático absoluto do combate! Enquanto mantiver Concentração, coordena múltiplos aliados simultaneamente como uma central de operações viva — distribuindo ordens imediatas, cobertura coordenada e Edge estratégico contínuo para o esquadrão inteiro."
+                  id: "pwr_operations_center", name: "Operations Center", set: "Tactics", minRank: 4, pre: "Combat Support, Focus Fire, P 4",
+                  cost: 15, action: "Padrão", duration: "Concentração", range: "Alcance auditivo (100 casas)", conc: true, usesConcentration: true, signature: true,
+                  grid: { earshot: true, rangeSpaces: 100 },
+                  desc: "★ PODER DE DESTAQUE: Inspira até Def Vigilância aliados (14) ao alcance auditivo: todos recebem Edge em todos os Testes de Ação. Perde a concentração se usar uma ação de movimento."
                 }
               ]
             },
@@ -854,15 +624,10 @@
               iconKey: "martial",
               powers: [
                 {
-                  name: "DO THIS ALL DAY",
-                  cost: 0,
-                  action: "Padrão / Reação",
-                  range: "Pessoal",
-                  desc: "Fôlego inabalável de veterano: gasta Focus à escolha para recuperar 2 pontos de Saúde para cada 1 ponto de Focus gasto (limitado à Saúde Máxima).",
-                  recovery: {
-                    ratioHealthPerFocus: 2,
-                    defaultFocusSpend: 10
-                  }
+                  id: "pwr_do_this_all_day", name: "Do This All Day", set: "Martial Arts", minRank: 2, pre: "P 2",
+                  cost: 5, costText: "5+ Foco (mín. 5)", action: "Padrão", duration: "Instantânea", range: "Pessoal",
+                  desc: "Gasta pelo menos 5 Foco (até 5×P) e recupera 2 pontos de Saúde para cada 1 Foco gasto (limitado à Saúde Máxima).",
+                  recovery: { ratioHealthPerFocus: 2, minFocus: 5, defaultFocusSpend: 10 }
                 }
               ]
             },
@@ -871,19 +636,24 @@
               iconKey: "basic",
               powers: [
                 {
-                  name: "ACCURACY 1 - 4",
-                  cost: 0,
-                  action: "Passiva",
-                  range: "Pessoal",
-                  desc: "Precisão de elite nível 4: adiciona +4 ao Multiplicador de Dano em ataques de Agilidade (incluindo todas as rajadas ópticas) e +4 em testes de Agilidade Fora de Combate (total +9)."
+                  id: "pwr_inspiration", name: "Inspiration", set: "Basic Powers", minRank: 1, pre: "Nenhum",
+                  cost: 0, action: "Padrão", duration: "1 rodada", range: "Alcance auditivo (100 casas)",
+                  grid: { earshot: true, rangeSpaces: 100 },
+                  desc: "Inspira 1 aliado ao alcance auditivo (0 Foco). O aliado recebe Vantagem (Edge) em todos os Testes de Ação até seu próximo turno."
+                },
+                {
+                  id: "pwr_accuracy_4", name: "Accuracy 4", set: "Basic Powers", minRank: 4, pre: "Accuracy 3, P 4",
+                  cost: 0, action: "Permanente", duration: "Permanente", range: "Pessoal",
+                  passive: { multBonus: { attr: "agility", value: 4 }, nonCombat: { attr: "agility", value: 4 } },
+                  desc: "Soma +4 ao multiplicador de dano de Agilidade (substituindo níveis menores) e +4 em testes de Agilidade fora de combate."
                 }
               ]
             }
           ],
           concentrationOptions: [
-            "Concentração Geral",
-            "OPERATIONS CENTER",
-            "BATTLE PLAN"
+            "Operations Center",
+            "Focus Fire",
+            "Outro efeito contínuo"
           ]
         },
 
@@ -906,336 +676,177 @@
             health: 0,
             focus: 0
           },
-          defaultVitals: { saude: 60, saudeMax: 60, focus: 120, focusMax: 120, karma: 1 },
-          defaultConcPower: "TELEKINETIC MANIPULATION",
+          defaultVitals: { saude: 60, saudeMax: 60, focus: 120, focusMax: 120, karma: 4 },
+          defaultConcPower: "Telekinetic Manipulation",
+          defaultPowerIds: [
+            "pwr_levitation",
+            "pwr_telekinetic_manipulation",
+            "pwr_telekinetic_attack",
+            "pwr_telekinetic_grab",
+            "pwr_telekinetic_crush",
+            "pwr_telekinetic_toss",
+            "pwr_elemental_burst_energy",
+            "pwr_elemental_blast_energy",
+            "pwr_elemental_barrage_energy",
+            "pwr_supernova_energy",
+            "pwr_telepathic_link",
+            "pwr_telepathic_blast",
+            "pwr_brilliance_4"
+          ],
+          defaultTraitIds: [
+            "tr_combat_reflexes",
+            "tr_iron_will",
+            "tr_presence",
+            "tr_connections",
+            "tr_weird"
+          ],
+          defaultTagIds: [
+            "tag_public_identity",
+            "tag_chaotic",
+            "tag_sorcerous",
+            "tag_supernatural",
+            "tag_heroic"
+          ],
+          defaultItemIds: [],
           traits: [
-            {
-              en: "Combat Reflexes",
-              pt: "Reflexos de Combate",
-              tag: "+1 Reação",
-              desc: "Ganha 1 reação adicional a cada turno para responder rapidamente a ameaças durante o combate."
-            },
-            {
-              en: "Iron Will",
-              pt: "Vontade de Ferro",
-              tag: "Edge • Ego/Lógica",
-              desc: "Disciplina mental extraordinária. Concede Edge (vantagem) em testes para resistir a controle mental, medo ou manipulação psíquica."
-            },
-            {
-              en: "Presence",
-              pt: "Presença",
-              tag: "Edge • Ego",
-              desc: "Aura arcana imponente que concede Edge (vantagem) em testes sociais de impacto ou intimidação."
-            },
-            {
-              en: "Connections: Super Heroes",
-              pt: "Conexões: Vingadores / Heróis",
-              tag: "Contato",
-              desc: "Possui acesso a aliados heróis, recursos estratégicos e informações místicas da comunidade super-heroica."
-            },
-            {
-              en: "Weird",
-              pt: "Sobrenatural / Singular",
-              tag: "Narrativo",
-              desc: "Sua energia caótica singular é perceptível por sensitivos místicos e sensores avançados de anomalias."
-            },
-            {
-              en: "Anxious / Haunted Past",
-              pt: "Passado Assombrado",
-              tag: "Trouble • Karma",
-              isTrouble: true,
-              desc: "Memórias dolorosas ou instabilidade emocional podem atrapalhar em momentos de pressão extrema. Por ser uma limitação, rende Karma quando complica a cena."
-            }
+            { id: "tr_combat_reflexes", en: "Combat Reflexes", pt: "Reflexos de Combate", tag: "+1 Reação", desc: "Concede 1 reação adicional por rodada." },
+            { id: "tr_iron_will", en: "Iron Will", pt: "Vontade de Ferro", tag: "Defesa Mental", desc: "Inimigos têm Desvantagem em ataques para controlar sua mente; você tem Vantagem para se libertar de controle mental ou compulsões." },
+            { id: "tr_presence", en: "Presence", pt: "Presença", tag: "Social", desc: "Vantagem em Ego para atrair atenção ou fazer pessoas agirem por vontade própria." },
+            { id: "tr_connections", en: "Connections: Super Heroes", pt: "Conexões: Vingadores / Heróis", tag: "Social", desc: "Acesso à rede dos Vingadores e aliados místicos; Teste de Ego para pistas ou recursos." },
+            { id: "tr_weird", en: "Weird", pt: "Esquisito", tag: "Trouble • Karma", isTrouble: true, desc: "Causa reações fortes: Vantagem em Ego com quem tende a gostar de você e Desvantagem com quem tende a não gostar." }
           ],
           tags: [
-            {
-              en: "Public Identity",
-              pt: "Identidade Pública",
-              tag: "Rótulo",
-              desc: "Conhecida publicamente como a Feiticeira Escarlate (Wanda Maximoff), com todo o peso e reconhecimento que o nome carrega."
-            },
-            {
-              en: "Sorcerous",
-              pt: "Feiticeira / Magia do Caos",
-              tag: "Pré-requisito",
-              desc: "Domínio arcano da Magia do Caos, servindo como base e pré-requisito para efeitos místicos."
-            },
-            {
-              en: "Supernatural",
-              pt: "Sobrenatural",
-              tag: "Origem Mística",
-              desc: "Identifica que seus poderes possuem natureza sobrenatural, interagindo com detecções e proteções místicas."
-            },
-            {
-              en: "Heroic",
-              pt: "Heroica",
-              tag: "Conduta",
-              desc: "Atua para proteger inocentes e redimir erros do passado, garantindo Karma inicial e peso moral na narrativa."
-            }
+            { id: "tag_public_identity", en: "Public Identity", pt: "Identidade Pública", tag: "Identidade", desc: "Conhecida publicamente como Wanda Maximoff, a Feiticeira Escarlate." },
+            { id: "tag_chaotic", en: "Chaotic", pt: "Caótico", tag: "Magia", desc: "Marcada pela Magia do Caos (Chthon); pré-requisito para poderes de Magic: Chaos." },
+            { id: "tag_sorcerous", en: "Sorcerous", pt: "Feiticeiro", tag: "Magia", desc: "Estudiosa de magia tradicional; pré-requisito para poderes de Magic: Sorcery." },
+            { id: "tag_supernatural", en: "Supernatural", pt: "Sobrenatural", tag: "Magia", desc: "Natureza sobrenatural detectável por Sense Supernatural." },
+            { id: "tag_heroic", en: "Heroic", pt: "Heroico", tag: "Karma = P", desc: "Age como heroína, evita força letal (Holding Back) e começa com Karma igual ao Patamar (4)." }
           ],
           attributes: [
-            {
-              id: "melee",
-              label: "CORPO A CORPO",
-              ability: 0,
-              defense: 10,
-              nonCombat: 0,
-              desc: "Combate físico desarmado, força bruta e disputas corporais diretas."
-            },
-            {
-              id: "agility",
-              label: "AGILIDADE",
-              ability: 3,
-              defense: 13,
-              nonCombat: 3,
-              desc: "Reflexos, esquiva, movimentação aérea com Levitation e disparos precisos de energia."
-            },
-            {
-              id: "resilience",
-              label: "RESILIÊNCIA",
-              ability: 2,
-              defense: 12,
-              nonCombat: 2,
-              desc: "Vigor físico e impacto direto na reserva de Saúde (30 × Resiliência = 60)."
-            },
-            {
-              id: "vigilance",
-              label: "VIGILÂNCIA",
-              ability: 4,
-              defense: 14,
-              nonCombat: 4,
-              desc: "Percepção, iniciativa e reserva de Focus (30 × Vigilância = 120)."
-            },
-            {
-              id: "ego",
-              label: "EGO",
-              ability: 5,
-              defense: 15,
-              nonCombat: 5,
-              desc: "Força de vontade, presença arcana e atributo ofensivo para ataques de energia em área (Elemental Barrage e Supernova)."
-            },
-            {
-              id: "logic",
-              label: "LÓGICA",
-              ability: 6,
-              defense: 16,
-              nonCombat: 10,
-              desc: "Principal atributo psíquico e telecinético de Wanda. Com Brilliance 4, recebe +4 no Multiplicador de Dano de Lógica (Rank + 4 = ×8) e +4 em testes Fora de Combate (6 + 4 = 10)."
-            }
+            { id: "melee", label: "CORPO A CORPO", ability: 0, defense: 10, nonCombat: 0, desc: "Combate físico desarmado, força bruta e disputas corporais diretas." },
+            { id: "agility", label: "AGILIDADE", ability: 3, defense: 13, nonCombat: 3, desc: "Reflexos, esquiva, movimentação aérea com Levitation e disparos precisos de energia." },
+            { id: "resilience", label: "RESILIÊNCIA", ability: 2, defense: 12, nonCombat: 2, desc: "Vigor físico e impacto direto na reserva de Saúde (30 × Resiliência = 60)." },
+            { id: "vigilance", label: "VIGILÂNCIA", ability: 4, defense: 14, nonCombat: 4, desc: "Percepção, iniciativa e reserva de Focus (30 × Vigilância = 120)." },
+            { id: "ego", label: "EGO", ability: 5, defense: 15, nonCombat: 5, desc: "Força de vontade, presença arcana e atributo ofensivo para ataques de energia em área (Elemental Barrage e Supernova)." },
+            { id: "logic", label: "LÓGICA", ability: 6, defense: 16, nonCombat: 10, desc: "Principal atributo psíquico e telecinético. Com Brilliance 4: +4 no Multiplicador de Dano de Lógica (Rank + 4), +4 Fora de Combate e +4 tamanhos ao erguer objetos com Telekinesis." }
           ],
           powerGroups: [
             {
-              title: "TELECINESE",
+              title: "TELEKINESIS",
               iconKey: "telekinesis",
               powers: [
                 {
-                  name: "TELEKINETIC MANIPULATION",
-                  cost: 0,
-                  action: "Padrão / Concentração",
-                  range: "20 espaços (5 × Rank)",
-                  usesConcentration: true,
-                  desc: "Rank 1: Move, ergue e manipula objetos físicos na linha de visão usando a mente. Disputas contra alguém segurando o objeto usam Lógica contra Defesa de Agilidade do oponente."
+                  id: "pwr_levitation", name: "Levitation", set: "Telekinesis", minRank: 1, pre: "Nenhum",
+                  cost: 0, action: "Permanente", duration: "Permanente", range: "Pessoal (Corrida 5 casas)",
+                  desc: "Move-se livremente pelo ar em qualquer direção à sua Velocidade de Corrida (5 casas)."
                 },
                 {
-                  name: "LEVITATION",
-                  cost: 0,
-                  action: "Movimento (Permanente)",
-                  range: "Pessoal",
-                  desc: "Rank 1: Permite flutuar e se deslocar pelo ar em qualquer direção usando a mente, com deslocamento aéreo igual à sua Velocidade de Corrida."
+                  id: "pwr_telekinetic_manipulation", name: "Telekinetic Manipulation", set: "Telekinesis", minRank: 1, pre: "Nenhum",
+                  cost: 0, action: "Padrão", duration: "Concentração", range: "5 casas × P (20 casas) • LoS", conc: true, usesConcentration: true,
+                  grid: { rangePerRank: 5, los: true },
+                  desc: "Manipula objetos na LoS até 5 casas × P (20 casas no P 4). Regra oficial: usa Lógica para erguer/carregar e Brilliance 4 conta como +4 categorias de tamanho! Disputa: Lógica vs Def Agilidade."
                 },
                 {
-                  name: "TELEKINETIC ATTACK",
-                  cost: 5,
-                  action: "Padrão",
-                  range: "20 espaços",
-                  desc: "Rank 2: Golpeia um alvo à distância com uma pancada de força telecinética (Lógica vs Defesa de Corpo a Corpo), aplicando o multiplicador de Lógica (Brilliance 4).",
-                  attack: {
-                    attr: "logic",
-                    vsDefense: "Corpo a Corpo",
-                    damageType: "health",
-                    damageLabel: "Saúde (Telecinético)",
-                    canBoostWithFocus: false,
-                    halfOnNormal: false,
-                    defaultMode: "normal",
-                    fantasticEffect: "Dano dobrado e alvo fica Atordoado (Stunned) por 1 rodada."
-                  }
+                  id: "pwr_telekinetic_attack", name: "Telekinetic Attack", set: "Telekinesis", minRank: 2, pre: "Telekinetic Manipulation, P 2",
+                  cost: 5, action: "Padrão", duration: "Instantânea", range: "5 casas × P (20 casas) • LoS",
+                  grid: { rangePerRank: 5, los: true, conditions: ["Atordoado 1 rod. (SF)"] },
+                  desc: "Ataque de Lógica vs Def Corpo a Corpo até 5 casas × P (20 casas no P 4). SF = dano dobrado + Atordoado por 1 rodada.",
+                  attack: { attr: "logic", vsDefense: "Corpo a Corpo", damageType: "health", damageLabel: "Saúde (Telecinético)", canBoostWithFocus: false, halfOnNormal: false, defaultMode: "normal", fantasticEffect: "Dano dobrado + Atordoado (Stunned) por 1 rodada." }
                 },
                 {
-                  name: "TELEKINETIC GRAB",
-                  cost: 5,
-                  action: "Padrão / Concentração",
-                  range: "20 espaços",
-                  usesConcentration: true,
-                  desc: "Rank 2: Envolve e segura um inimigo à distância com força telecinética (Lógica vs Defesa de Corpo a Corpo), deixando-o Agarrado enquanto mantiver Concentração. Em Sucesso Fantástico, também pode deixá-lo Imobilizado (Pinned).",
-                  attack: {
-                    attr: "logic",
-                    vsDefense: "Corpo a Corpo",
-                    noDamage: true,
-                    defaultMode: "normal",
-                    fantasticEffect: "Alvo fica Agarrado e também Imobilizado (Pinned) enquanto mantiver Concentração."
-                  }
+                  id: "pwr_telekinetic_grab", name: "Telekinetic Grab", set: "Telekinesis", minRank: 2, pre: "Telekinetic Manipulation, P 2",
+                  cost: 5, action: "Padrão", duration: "Concentração", range: "5 casas × P (20 casas) • LoS", conc: true, usesConcentration: true,
+                  grid: { rangePerRank: 5, los: true, conditions: ["Agarrado (NA 20)", "Imobilizado (SF)"] },
+                  desc: "Ataque de Lógica vs Def Corpo a Corpo até 5 casas × P (20 casas). Sucesso: Agarrado (escapar: Corpo a Corpo NA 20). SF: também Imobilizado.",
+                  attack: { attr: "logic", vsDefense: "Corpo a Corpo", noDamage: true, defaultMode: "normal", fantasticEffect: "Alvo fica Agarrado e também Imobilizado (Pinned). Escapar exige Corpo a Corpo NA 20." }
                 },
                 {
-                  name: "TELEKINETIC CRUSH",
-                  cost: 10,
-                  action: "Padrão / Reação",
-                  range: "Alvo Agarrado",
-                  desc: "Rank 3: Esmaga com pressão telecinética um inimigo que já esteja agarrado por Telekinetic Grab (Lógica vs Defesa de Resiliência).",
-                  attack: {
-                    attr: "logic",
-                    vsDefense: "Resiliência",
-                    damageType: "health",
-                    damageLabel: "Saúde (Telecinético)",
-                    canBoostWithFocus: false,
-                    halfOnNormal: false,
-                    defaultMode: "normal",
-                    fantasticEffect: "Dano dobrado e alvo fica Imobilizado (Pinned)."
-                  }
+                  id: "pwr_telekinetic_crush", name: "Telekinetic Crush", set: "Telekinesis", minRank: 3, pre: "Telekinetic Grab, P 3",
+                  cost: 10, action: "Reação", duration: "Instantânea", range: "Alvo agarrado",
+                  grid: { conditions: ["Imobilizado (SF)"] },
+                  desc: "Gatilho: o alvo está agarrado. Ataque de Lógica vs Def Resiliência. Sucesso = dano normal de Lógica; SF = dano dobrado + Imobilizado.",
+                  attack: { attr: "logic", vsDefense: "Resiliência", damageType: "health", damageLabel: "Saúde (Telecinético)", canBoostWithFocus: false, halfOnNormal: false, defaultMode: "normal", fantasticEffect: "Dano dobrado + Imobilizado (Pinned)." }
                 },
                 {
-                  name: "TELEKINETIC TOSS",
-                  cost: 10,
-                  action: "Padrão / Reação",
-                  range: "20 espaços",
-                  desc: "Rank 3: Arremessa telecineticamente uma pessoa agarrada por Telekinetic Grab contra outro alvo (Lógica vs Defesa de Agilidade). Em falha, apenas a pessoa arremessada sofre dano e cai derrubada; em sucesso, ambos sofrem dano.",
-                  attack: {
-                    attr: "logic",
-                    vsDefense: "Agilidade",
-                    damageType: "health",
-                    damageLabel: "Saúde (Impacto)",
-                    canBoostWithFocus: false,
-                    halfOnNormal: false,
-                    defaultMode: "normal",
-                    fantasticEffect: "Ambos sofrem dano dobrado e o segundo alvo também cai Derrubado (Prone)."
-                  }
+                  id: "pwr_telekinetic_toss", name: "Telekinetic Toss", set: "Telekinesis", minRank: 3, pre: "Telekinetic Grab, P 3",
+                  cost: 10, action: "Padrão ou Reação", duration: "Instantânea", range: "5 casas × P (20 casas)",
+                  grid: { rangePerRank: 5, los: true, conditions: ["Arremesso até 5×P casas", "Caído (SF / falha)"] },
+                  desc: "Gatilho (Reação): alvo está agarrado. Arremessa até 5 casas × P (20 casas) contra outro alvo (Lógica vs Def Agilidade). Falha: arremessado sofre dano normal e cai a 1 casa; Sucesso: ambos sofrem dano normal; SF: alvo atingido também cai.",
+                  attack: { attr: "logic", vsDefense: "Agilidade", damageType: "health", damageLabel: "Saúde (Impacto)", canBoostWithFocus: false, halfOnNormal: false, defaultMode: "normal", fantasticEffect: "Ambos sofrem dano normal e o alvo atingido também cai Derrubado (Prone)." }
                 }
               ]
             },
             {
-              title: "ELEMENTAL: ENERGIA",
+              title: "ELEMENTAL CONTROL (ENERGY)",
               iconKey: "elemental",
               powers: [
                 {
-                  name: "ELEMENTAL BURST (ENERGY)",
-                  cost: 0,
-                  action: "Padrão",
-                  range: "10 espaços",
-                  desc: "Rank 1: Dispara uma rajada rápida de energia contra um inimigo na linha de visão (Agilidade vs Defesa de Agilidade).",
-                  attack: {
-                    attr: "agility",
-                    vsDefense: "Agilidade",
-                    damageType: "health",
-                    damageLabel: "Saúde (Energia)",
-                    canBoostWithFocus: false,
-                    halfOnNormal: false,
-                    defaultMode: "normal",
-                    fantasticEffect: "Dano dobrado e alvo atingido fica Cego (Blinded) por 1 rodada."
-                  }
+                  id: "pwr_elemental_burst_energy", name: "Elemental Burst (Energy)", set: "Elemental Control", minRank: 1, pre: "Nenhum",
+                  cost: 0, action: "Padrão", duration: "Instantânea", range: "10 casas (15 m) • LoS",
+                  grid: { rangeSpaces: 10, los: true, conditions: ["Cego 1 rod. (SF)"] },
+                  desc: "Ataque à distância (Agilidade vs Def Agilidade) até 10 casas na LoS. SF = dano dobrado + Cego 1 rodada.",
+                  attack: { attr: "agility", vsDefense: "Agilidade", damageType: "health", damageLabel: "Saúde (Energy)", canBoostWithFocus: false, halfOnNormal: false, defaultMode: "normal", fantasticEffect: "Dano dobrado + Energy: alvo fica Cego (Blinded) por 1 rodada." }
                 },
                 {
-                  name: "ELEMENTAL BLAST (ENERGY)",
-                  cost: 5,
-                  action: "Padrão (Edge)",
-                  range: "10 espaços",
-                  desc: "Rank 2: Dispara uma descarga concentrada de energia com vantagem (Agilidade com Edge vs Defesa de Agilidade), podendo gastar Focus extra para ampliar o dano (+1 no bônus a cada 2 Focus).",
-                  attack: {
-                    attr: "agility",
-                    vsDefense: "Agilidade",
-                    damageType: "health",
-                    damageLabel: "Saúde (Energia)",
-                    canBoostWithFocus: true,
-                    halfOnNormal: false,
-                    defaultMode: "edge",
-                    fantasticEffect: "Dano dobrado e alvo atingido fica Cego (Blinded) por 1 rodada."
-                  }
+                  id: "pwr_elemental_blast_energy", name: "Elemental Blast (Energy)", set: "Elemental Control", minRank: 2, pre: "Elemental Burst, P 2",
+                  cost: 5, costText: "5+ Foco", action: "Padrão", duration: "Instantânea", range: "10 casas (15 m) • LoS",
+                  grid: { rangeSpaces: 10, los: true, conditions: ["Cego 1 rod. (SF)"] },
+                  desc: "Ataque à distância com Edge até 10 casas na LoS. +1 dano de Agilidade a cada 2 Foco gastos. SF = dobro do dano total + Cego 1 rodada.",
+                  attack: { attr: "agility", vsDefense: "Agilidade", damageType: "health", damageLabel: "Saúde (Energy)", canBoostWithFocus: true, halfOnNormal: false, defaultMode: "edge", fantasticEffect: "Dano total dobrado + Energy: alvo fica Cego (Blinded) por 1 rodada." }
                 },
                 {
-                  name: "ELEMENTAL BARRAGE (ENERGY)",
-                  cost: 15,
-                  action: "Padrão (Área 10 espaços)",
-                  range: "Linha de Visão",
-                  desc: "Rank 4: Desfere uma barragem contínua de energia que atinge todos os inimigos a até 10 espaços de um ponto escolhido na linha de visão (Ego vs Defesa de Resiliência; metade do dano em acerto comum, dano cheio em Fantástico).",
-                  attack: {
-                    attr: "ego",
-                    vsDefense: "Resiliência",
-                    damageType: "health",
-                    damageLabel: "Saúde (Energia)",
-                    canBoostWithFocus: false,
-                    halfOnNormal: true,
-                    defaultMode: "normal",
-                    fantasticEffect: "Dano regular cheio na área e alvos atingidos ficam Cegos (Blinded) por 1 rodada."
-                  }
+                  id: "pwr_elemental_barrage_energy", name: "Elemental Barrage (Energy)", set: "Elemental Control", minRank: 4, pre: "Elemental Blast, P 4",
+                  cost: 15, action: "Padrão", duration: "Instantânea", range: "Ponto na LoS • Área raio 10 casas",
+                  grid: { rangeSpaces: 200, los: true, areaType: "circle", areaRadius: 10, areaSelf: false, conditions: ["½ Dano (normal)", "Dano Completo + Cego 1 rod. (SF)"] },
+                  desc: "Escolhe 1 casa na LoS e atinge todos os inimigos a até 10 casas desse ponto (Ego vs Def Resiliência). Sucesso = ½ dano; SF = dano completo + Cego 1 rodada.",
+                  attack: { attr: "ego", vsDefense: "Resiliência", damageType: "health", damageLabel: "Saúde (Energy)", canBoostWithFocus: false, halfOnNormal: true, defaultMode: "normal", fantasticEffect: "Dano normal completo na área + Energy: Cego (Blinded) por 1 rodada." }
                 },
                 {
-                  name: "SUPERNOVA (ENERGY)",
-                  cost: 15,
-                  action: "Padrão (Área 10 espaços)",
-                  range: "10 espaços ao redor",
-                  signature: true,
-                  desc: "★ PODER DE DESTAQUE (Rank 4): Libera uma explosão massiva de energia a partir do próprio corpo, atingindo todos os inimigos a até 10 espaços (Ego vs Defesa de Resiliência). Metade do dano em acerto comum, dano total cheio em Sucesso Fantástico, com opção de gastar Focus extra (+1 no bônus de dano de Ego a cada 2 Focus).",
-                  attack: {
-                    attr: "ego",
-                    vsDefense: "Resiliência",
-                    damageType: "health",
-                    damageLabel: "Saúde (Energia)",
-                    canBoostWithFocus: true,
-                    halfOnNormal: true,
-                    defaultMode: "normal",
-                    fantasticEffect: "Dano total cheio em todos os inimigos a até 10 espaços e alvos ficam Cegos (Blinded) por 1 rodada."
-                  }
+                  id: "pwr_supernova_energy", name: "Supernova (Energy)", set: "Elemental Control", minRank: 4, pre: "Elemental Blast, P 4",
+                  cost: 15, costText: "15+ Foco", action: "Padrão", duration: "Instantânea", range: "Área raio 10 casas ao redor", signature: true,
+                  grid: { areaType: "circle", areaRadius: 10, areaSelf: true, conditions: ["½ Dano (normal)", "Dano Total + Cego 1 rod. (SF)"] },
+                  desc: "★ PODER DE DESTAQUE: Explosão ao redor afetando todos os inimigos a até 10 casas (Ego vs Def Resiliência; +1 dano por 2 Foco gastos). Sucesso = ½ dano; SF = dano total completo + Cego 1 rodada.",
+                  attack: { attr: "ego", vsDefense: "Resiliência", damageType: "health", damageLabel: "Saúde (Energy)", canBoostWithFocus: true, halfOnNormal: true, defaultMode: "normal", fantasticEffect: "Dano total completo em todos a até 10 casas + Energy: Cego (Blinded) por 1 rodada." }
                 }
               ]
             },
             {
-              title: "TELEPATIA",
+              title: "TELEPATHY",
               iconKey: "telepathy",
               powers: [
                 {
-                  name: "TELEPATHIC LINK",
-                  cost: 0,
-                  action: "Padrão / Concentração",
-                  range: "Mesma Dimensão",
-                  usesConcentration: true,
-                  desc: "Rank 1: Estabelece um elo mental silencioso bidirecional com outra mente conhecida na mesma dimensão (alvos que resistam exigem Lógica vs Defesa de Lógica). Serve de canal para outros poderes telepáticos."
+                  id: "pwr_telepathic_link", name: "Telepathic Link", set: "Telepathy", minRank: 1, pre: "Nenhum",
+                  cost: 0, action: "Padrão", duration: "Concentração", range: "Mesma dimensão (alvo conhecido)", conc: true, usesConcentration: true,
+                  attack: { attr: "logic", vsDefense: "Vigilância", noDamage: true, defaultMode: "normal", fantasticEffect: "O alvo não consegue bloquear seu vínculo telepático pelo restante do dia." },
+                  desc: "Comunicação telepática ilimitada na mesma dimensão com 1 pessoa já vista/encontrada. Forçar contra alvo relutante: Lógica vs Def Vigilância (falha impede nova tentativa até o dia seguinte; SF impede bloqueio o dia todo)."
                 },
                 {
-                  name: "TELEPATHIC BLAST",
-                  cost: 5,
-                  action: "Padrão",
-                  range: "Linha de Visão / Link",
-                  desc: "Rank 2: Dispara uma rajada psíquica direta contra a mente de um inimigo (Lógica vs Defesa de Lógica), drenando diretamente o FOCUS do alvo com o multiplicador de Brilliance 4.",
-                  attack: {
-                    attr: "logic",
-                    vsDefense: "Lógica",
-                    damageType: "focus",
-                    damageLabel: "Focus (Mental)",
-                    canBoostWithFocus: false,
-                    halfOnNormal: false,
-                    defaultMode: "normal",
-                    fantasticEffect: "Dano dobrado de Focus e alvo fica Atordoado (Stunned) por 1 rodada."
-                  }
+                  id: "pwr_telepathic_blast", name: "Telepathic Blast", set: "Telepathy", minRank: 2, pre: "Telepathic Link, P 2",
+                  cost: 5, action: "Padrão", duration: "Instantânea", range: "LoS (ou via Link)",
+                  grid: { los: true, conditions: ["Dano ao Foco", "Atordoado 1 rod. (SF)"] },
+                  desc: "Ataque mental de Lógica vs Def Lógica na LoS causando dano ao Foco (com multiplicador de Brilliance 4). SF = dano dobrado ao Foco + Atordoado 1 rodada.",
+                  attack: { attr: "logic", vsDefense: "Lógica", damageType: "focus", damageLabel: "Focus (Mental)", canBoostWithFocus: false, halfOnNormal: false, defaultMode: "normal", fantasticEffect: "Dano dobrado de Focus + Atordoado (Stunned) por 1 rodada." }
                 }
               ]
             },
             {
-              title: "PODER BÁSICO",
+              title: "BASIC POWERS",
               iconKey: "basic",
               powers: [
                 {
-                  name: "BRILLIANCE 4",
-                  cost: 0,
-                  action: "Passiva",
-                  range: "Pessoal",
-                  desc: "Rank 4: Brilhantismo mental de nível 4 — adiciona +4 ao Multiplicador de Dano em ataques de Lógica (total ×8, potencializando Telecinese e Telepatia) e +4 em testes de Lógica Fora de Combate (total +10)."
+                  id: "pwr_brilliance_4", name: "Brilliance 4", set: "Basic Powers", minRank: 4, pre: "Brilliance 3, P 4",
+                  cost: 0, action: "Permanente", duration: "Permanente", range: "Pessoal",
+                  passive: { multBonus: { attr: "logic", value: 4 }, nonCombat: { attr: "logic", value: 4 } },
+                  desc: "Soma +4 ao multiplicador de dano de Lógica, +4 em Lógica fora de combate e conta como +4 categorias de tamanho ao levantar objetos com Telekinesis."
                 }
               ]
             }
           ],
           concentrationOptions: [
-            "Concentração Geral",
-            "TELEKINETIC MANIPULATION",
-            "TELEKINETIC GRAB",
-            "TELEPATHIC LINK"
+            "Telekinetic Manipulation",
+            "Telekinetic Grab",
+            "Telepathic Link",
+            "Outro efeito contínuo"
           ]
         }
       };
@@ -1325,7 +936,11 @@
       function getCharAttackMult(charId, attrId) {
         const def = CHARACTERS[charId];
         const c = charStates[charId];
-        const bonus = (def.damageMultipliers && def.damageMultipliers[attrId]) || 0;
+        let bonus = (def.damageMultipliers && def.damageMultipliers[attrId]) || 0;
+        if (window.GrimorioCompendium && typeof window.GrimorioCompendium.computeDerivedBonuses === "function") {
+          const derived = window.GrimorioCompendium.computeDerivedBonuses(charId);
+          bonus = derived.multBonus[attrId] || 0;
+        }
         return {
           rank: c.rank,
           multBonus: bonus,
@@ -1392,6 +1007,16 @@
           concentrationPower: def.defaultConcPower,
           concAttr: "vigilance",
           concTN: 10,
+          tokenUrl: "",
+          powerIds: [...(def.defaultPowerIds || [])],
+          traitIds: [...(def.defaultTraitIds || [])],
+          tagIds: [...(def.defaultTagIds || [])],
+          itemIds: [...(def.defaultItemIds || [])],
+          customPowers: [],
+          customTraits: [],
+          customTags: [],
+          customItems: [],
+          powerNotes: {},
           rollHistory: [],
           initialSynced: false
         };
@@ -1433,7 +1058,8 @@
         notesSaveTimer: null,
         activePopover: null,
         pinnedPopover: false,
-        popoverHideTimer: null
+        popoverHideTimer: null,
+        sheetEditMode: false
       };
 
       function getActiveCharDef() {
@@ -1454,6 +1080,7 @@
       const gmStage = document.getElementById("gmStage");
       const mapStage = document.getElementById("mapStage");
       const boardStage = document.getElementById("boardStage");
+      const compendiumStage = document.getElementById("compendiumStage");
       const openMapFab = document.getElementById("openMapFab");
       const openMapFromMenuBtn = document.getElementById("openMapFromMenuBtn");
       const gmOpenMapBtn = document.getElementById("gmOpenMapBtn");
@@ -1461,6 +1088,18 @@
       const openBoardFromMenuBtn = document.getElementById("openBoardFromMenuBtn");
       const gmOpenBoardBtn = document.getElementById("gmOpenBoardBtn");
       const mapOpenBoardBtn = document.getElementById("mapOpenBoardBtn");
+      const openCompendiumFromMenuBtn = document.getElementById("openCompendiumFromMenuBtn");
+      const gmOpenCompendiumBtn = document.getElementById("gmOpenCompendiumBtn");
+      const mapOpenCompendiumBtn = document.getElementById("mapOpenCompendiumBtn");
+      const openCompendiumFab = document.getElementById("openCompendiumFab");
+      const btnItens = document.getElementById("btnItens");
+      const sheetAddPowerBtn = document.getElementById("sheetAddPowerBtn");
+      const sheetEditPowersBtn = document.getElementById("sheetEditPowersBtn");
+      const sheetGmTokenBtn = document.getElementById("sheetGmTokenBtn");
+      const gmTokenLokiInput = document.getElementById("gmTokenLokiInput");
+      const gmTokenCiclopeInput = document.getElementById("gmTokenCiclopeInput");
+      const gmTokenWandaInput = document.getElementById("gmTokenWandaInput");
+      const gmSaveHeroTokensBtn = document.getElementById("gmSaveHeroTokensBtn");
       const modalCard = document.querySelector("#modalBackdrop .modal-card");
 
       const loginForm = document.getElementById("loginForm");
@@ -1728,6 +1367,7 @@
         if (state.activeView === "menu") return "Menu";
         if (state.activeView === "gm") return "Escudo do Mestre";
         if (state.activeView === "map") return "Mesa Tática";
+        if (state.activeView === "compendium") return "Compêndio";
         if (state.activeView === "board") {
           const bName =
             window.GrimorioBoard && typeof window.GrimorioBoard.getActiveBoardName === "function"
@@ -1827,6 +1467,7 @@
         if (!c) return;
         try {
           const ref = getCloudDoc("characters", charId);
+          // OTIMIZAÇÃO SPARK: salva APENAS IDs do compêndio + notas curtas + entradas customizadas (nunca textos longos duplicados)
           await cloud.fs.setDoc(
             ref,
             {
@@ -1838,6 +1479,16 @@
               karma: c.karma,
               concentrating: c.concentrating,
               concentrationPower: c.concentrationPower,
+              tokenUrl: sanitizeTokenUrl(c.tokenUrl),
+              powerIds: Array.isArray(c.powerIds) ? c.powerIds : [],
+              traitIds: Array.isArray(c.traitIds) ? c.traitIds : [],
+              tagIds: Array.isArray(c.tagIds) ? c.tagIds : [],
+              itemIds: Array.isArray(c.itemIds) ? c.itemIds : [],
+              customPowers: Array.isArray(c.customPowers) ? c.customPowers : [],
+              customTraits: Array.isArray(c.customTraits) ? c.customTraits : [],
+              customTags: Array.isArray(c.customTags) ? c.customTags : [],
+              customItems: Array.isArray(c.customItems) ? c.customItems : [],
+              powerNotes: c.powerNotes && typeof c.powerNotes === "object" ? c.powerNotes : {},
               updatedBy: state.sessionDisplayName || cloud.user.uid,
               updatedAt: Date.now()
             },
@@ -2017,6 +1668,20 @@
                 if (typeof data.karma === "number") c.karma = Math.max(0, data.karma);
                 if (typeof data.concentrating === "boolean") c.concentrating = data.concentrating;
                 if (typeof data.concentrationPower === "string") c.concentrationPower = data.concentrationPower;
+                if (typeof data.tokenUrl === "string") c.tokenUrl = sanitizeTokenUrl(data.tokenUrl);
+                let modularChanged = false;
+                if (Array.isArray(data.powerIds)) { c.powerIds = data.powerIds.filter((x) => typeof x === "string"); modularChanged = true; }
+                if (Array.isArray(data.traitIds)) { c.traitIds = data.traitIds.filter((x) => typeof x === "string"); modularChanged = true; }
+                if (Array.isArray(data.tagIds)) { c.tagIds = data.tagIds.filter((x) => typeof x === "string"); modularChanged = true; }
+                if (Array.isArray(data.itemIds)) { c.itemIds = data.itemIds.filter((x) => typeof x === "string"); modularChanged = true; }
+                if (Array.isArray(data.customPowers)) { c.customPowers = data.customPowers; modularChanged = true; }
+                if (Array.isArray(data.customTraits)) { c.customTraits = data.customTraits; modularChanged = true; }
+                if (Array.isArray(data.customTags)) { c.customTags = data.customTags; modularChanged = true; }
+                if (Array.isArray(data.customItems)) { c.customItems = data.customItems; modularChanged = true; }
+                if (data.powerNotes && typeof data.powerNotes === "object") { c.powerNotes = data.powerNotes; modularChanged = true; }
+                if (modularChanged && charId === state.activeCharId) {
+                  refreshActiveSheetModular();
+                }
 
                 const isRemoteDamage =
                   c.initialSynced &&
@@ -2282,11 +1947,17 @@
 
           card.innerHTML = `
             <div class="gm-char-top">
-              <div>
-                <div class="gm-char-name">${def.gmTitle || def.firstName}</div>
-                <div style="font-size: 10.5px; color: var(--text-muted);">${def.shortStats}</div>
+              <div style="display:flex; align-items:center; gap:9px; min-width:0;">
+                <div class="gm-token-mini" data-gm-token-mini="${charId}" title="Token configurado no Grid">${def.firstName.slice(0, 2)}</div>
+                <div style="min-width:0;">
+                  <div class="gm-char-name">${def.gmTitle || def.firstName}</div>
+                  <div style="font-size: 10.5px; color: var(--text-muted);">${def.shortStats}</div>
+                </div>
               </div>
-              <button type="button" class="small-btn" data-gm-open="${charId}">Abrir Ficha</button>
+              <div style="display:flex; gap:5px; flex-shrink:0;">
+                <button type="button" class="small-btn" data-gm-token-cfg="${charId}" title="Configurar link do token quadrado no Grid">◼ Token</button>
+                <button type="button" class="small-btn" data-gm-open="${charId}">Ficha</button>
+              </div>
             </div>
 
             <div class="gm-cond-badges" data-gm-conds="${charId}"></div>
@@ -2363,6 +2034,12 @@
         gmPartyList.querySelectorAll("[data-gm-open]").forEach((btn) => {
           btn.addEventListener("click", () => {
             openCharacterSheet(btn.dataset.gmOpen);
+          });
+        });
+
+        gmPartyList.querySelectorAll("[data-gm-token-cfg]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            openHeroTokenModal(btn.dataset.gmTokenCfg);
           });
         });
 
@@ -2598,6 +2275,22 @@
         }
         if (gBreakBtn) gBreakBtn.classList.toggle("view-hidden", !c.concentrating);
 
+        const gTokenMini = document.querySelector(`[data-gm-token-mini="${charId}"]`);
+        if (gTokenMini) {
+          if (c.tokenUrl) {
+            gTokenMini.innerHTML = `<img src="${escapeHtml(c.tokenUrl)}" alt="" />`;
+            gTokenMini.classList.add("has-img");
+          } else {
+            gTokenMini.textContent = def.firstName.slice(0, 2);
+            gTokenMini.classList.remove("has-img");
+          }
+        }
+        const tokInputMap = { loki: gmTokenLokiInput, ciclope: gmTokenCiclopeInput, wanda: gmTokenWandaInput };
+        const tokIn = tokInputMap[charId];
+        if (tokIn && document.activeElement !== tokIn) {
+          tokIn.value = c.tokenUrl || "";
+        }
+
         // Atualiza ficha aberta se for o personagem ativo
         if (charId === state.activeCharId) {
           sheetRankPill.textContent = `RANK ${c.rank}`;
@@ -2643,6 +2336,10 @@
 
         if (shouldPush) {
           pushCharStateToCloud(charId);
+          if (window.GrimorioSfx) {
+            if (c.saude < prevSaude || c.focus < prevFocus) window.GrimorioSfx.play("damage");
+            else if (c.saude > prevSaude || c.focus > prevFocus) window.GrimorioSfx.play("heal");
+          }
         }
 
         emitCoreEvent("char-sync", { charId });
@@ -2711,7 +2408,11 @@
           viewName = "login";
         }
 
+        const prevView = state.activeView;
         state.activeView = viewName;
+        if (prevView && prevView !== viewName && window.GrimorioSfx) {
+          window.GrimorioSfx.play("view");
+        }
 
         loginStage.classList.toggle("view-hidden", viewName !== "login");
         menuStage.classList.toggle("view-hidden", viewName !== "menu");
@@ -2719,6 +2420,7 @@
         gmStage.classList.toggle("view-hidden", viewName !== "gm");
         if (mapStage) mapStage.classList.toggle("view-hidden", viewName !== "map");
         if (boardStage) boardStage.classList.toggle("view-hidden", viewName !== "board");
+        if (compendiumStage) compendiumStage.classList.toggle("view-hidden", viewName !== "compendium");
 
         const loggedIn = Boolean(state.sessionRole);
         const isGM = state.sessionRole === "gm";
@@ -2726,9 +2428,11 @@
         sessionPill.classList.toggle("view-hidden", !loggedIn);
         backMenuBtn.classList.toggle("view-hidden", viewName !== "sheet");
         openGmFab.classList.toggle("view-hidden", !(isGM && viewName === "sheet"));
+        if (sheetGmTokenBtn) sheetGmTokenBtn.classList.toggle("view-hidden", !(isGM && viewName === "sheet"));
         openGmFromMenuBtn.classList.toggle("view-hidden", !isGM);
         if (openMapFab) openMapFab.classList.toggle("view-hidden", viewName !== "sheet");
         if (openBoardFab) openBoardFab.classList.toggle("view-hidden", viewName !== "sheet");
+        if (openCompendiumFab) openCompendiumFab.classList.toggle("view-hidden", viewName !== "sheet");
 
         if (loggedIn) {
           const roleLabel = isGM
@@ -2855,33 +2559,143 @@
       if (openBoardFromMenuBtn) openBoardFromMenuBtn.addEventListener("click", () => showView("board"));
       if (gmOpenBoardBtn) gmOpenBoardBtn.addEventListener("click", () => showView("board"));
       if (mapOpenBoardBtn) mapOpenBoardBtn.addEventListener("click", () => showView("board"));
+      const openCmp = (tab = "powers") => {
+        if (window.GrimorioCompendium) {
+          window.GrimorioCompendium.openCompendium({ tab, charId: state.activeCharId });
+        } else {
+          showView("compendium");
+        }
+      };
+      if (openCompendiumFromMenuBtn) openCompendiumFromMenuBtn.addEventListener("click", () => openCmp("powers"));
+      if (gmOpenCompendiumBtn) gmOpenCompendiumBtn.addEventListener("click", () => openCmp("powers"));
+      if (mapOpenCompendiumBtn) mapOpenCompendiumBtn.addEventListener("click", () => openCmp("powers"));
+      if (openCompendiumFab) openCompendiumFab.addEventListener("click", () => openCmp("powers"));
+      if (sheetAddPowerBtn) sheetAddPowerBtn.addEventListener("click", () => openCmp("powers"));
+      if (sheetEditPowersBtn) {
+        sheetEditPowersBtn.addEventListener("click", () => {
+          state.sheetEditMode = !state.sheetEditMode;
+          sheetEditPowersBtn.classList.toggle("active", state.sheetEditMode);
+          sheetEditPowersBtn.textContent = state.sheetEditMode ? "✓ Concluir" : "✎ Organizar";
+          renderPowers();
+        });
+      }
+      if (sheetGmTokenBtn) {
+        sheetGmTokenBtn.addEventListener("click", () => {
+          if (state.sessionRole !== "gm") return;
+          openHeroTokenModal(state.activeCharId);
+        });
+      }
+      if (gmSaveHeroTokensBtn) {
+        gmSaveHeroTokensBtn.addEventListener("click", () => {
+          if (state.sessionRole !== "gm") return;
+          const entries = [
+            ["loki", gmTokenLokiInput],
+            ["ciclope", gmTokenCiclopeInput],
+            ["wanda", gmTokenWandaInput]
+          ];
+          for (const [cid, inp] of entries) {
+            if (!inp) continue;
+            const raw = (inp.value || "").trim();
+            if (/^(data|blob|javascript):/i.test(raw)) {
+              showToast(`Base64 não é permitido em ${CHARACTERS[cid].fullName}. Use link https://... ou ./tokens/...`);
+              return;
+            }
+            charStates[cid].tokenUrl = sanitizeTokenUrl(raw);
+            syncCharUI(cid, true);
+          }
+          showToast("Links dos tokens dos heróis salvos e sincronizados!");
+        });
+      }
 
       /* ==========================================================================
-         11. CARD FLUTUANTE DE TRAÇOS E RÓTULOS (Hover + Clique para Fixar)
+         11. CARD FLUTUANTE DE TRAÇOS, RÓTULOS & ITENS (100% Modular)
          ========================================================================== */
       function renderPopoverContent(type) {
+        const charId = state.activeCharId;
         const def = getActiveCharDef();
+        const cmp = window.GrimorioCompendium;
         const isTracos = type === "tracos";
-        const items = isTracos ? def.traits : def.tags;
+        const isItens = type === "itens";
+        const cat = isTracos ? "traits" : isItens ? "items" : "tags";
+        const items = cmp
+          ? cmp.resolveCharList(charId, cat)
+          : isTracos
+            ? def.traits
+            : isItens
+              ? []
+              : def.tags;
+        const canEdit = cmp ? cmp.canEditChar(charId) : false;
 
         fcEyebrow.textContent = isTracos
           ? `TRAITS • CARACTERÍSTICAS MECÂNICAS (${items.length})`
-          : `TAGS • EFEITOS NARRATIVOS & KARMA (${items.length})`;
+          : isItens
+            ? `EQUIPAMENTOS • ARMAS, ITENS ICÔNICOS & VEÍCULOS (${items.length})`
+            : `TAGS • EFEITOS NARRATIVOS & KARMA (${items.length})`;
         fcTitle.innerHTML = isTracos
           ? `TRA<span class="cedilha-fix">Ç</span>OS`
-          : "RÓTULOS";
+          : isItens
+            ? "ITENS"
+            : "RÓTULOS";
 
         fcBody.innerHTML = "";
+
+        if (canEdit && cmp) {
+          const bar = document.createElement("div");
+          bar.className = "fc-modular-bar";
+          bar.innerHTML = `
+            <button type="button" class="small-btn accent" data-fc-add-cmp>+ Do Compêndio</button>
+            <button type="button" class="small-btn" data-fc-add-custom>+ Criar Custom</button>
+          `;
+          bar.querySelector("[data-fc-add-cmp]").addEventListener("click", (e) => {
+            e.stopPropagation();
+            hidePopover(true);
+            cmp.openCompendium({ tab: cat, charId });
+          });
+          bar.querySelector("[data-fc-add-custom]").addEventListener("click", (e) => {
+            e.stopPropagation();
+            hidePopover(true);
+            cmp.openCustomEntryModal(charId, cat);
+          });
+          fcBody.appendChild(bar);
+        }
+
+        if (!items.length) {
+          const empty = document.createElement("div");
+          empty.className = "fc-empty-msg";
+          empty.textContent = isItens
+            ? "Nenhum item equipado. Adicione armas, equipamentos ou itens icônicos do Compêndio."
+            : "Nenhum registro adicionado nesta seção.";
+          fcBody.appendChild(empty);
+          return;
+        }
+
         items.forEach((item) => {
           const el = document.createElement("div");
           el.className = `fc-item${item.isTrouble ? " is-trouble" : ""}`;
+          const titleHtml = isItens
+            ? `${escapeHtml(item.name)}${item.bonus ? ` <span class="fc-item-pt">• ${escapeHtml(item.bonus)}</span>` : ""}`
+            : `${escapeHtml(item.en)} <span class="fc-item-pt">(${escapeHtml(item.pt || item.en)})</span>`;
+          const badgeText = isItens ? (item.cat || "Item") : (item.tag || "Rótulo");
+          const metaLine = isItens && item.range ? `<div class="fc-item-meta">Alcance: <strong>${escapeHtml(item.range)}</strong></div>` : "";
           el.innerHTML = `
             <div class="fc-item-top">
-              <div class="fc-item-name">${item.en} <span class="fc-item-pt">(${item.pt})</span></div>
-              <span class="fc-item-tag">${item.tag}</span>
+              <div class="fc-item-name">${titleHtml}</div>
+              <div style="display:flex; align-items:center; gap:5px;">
+                <span class="fc-item-tag">${escapeHtml(badgeText)}</span>
+                ${canEdit && cmp && item.id ? `<button type="button" class="fc-rm-btn" data-fc-rm="${escapeHtml(item.id)}" title="Remover da ficha">×</button>` : ""}
+              </div>
             </div>
-            <p class="fc-item-desc">${item.desc}</p>
+            ${metaLine}
+            <p class="fc-item-desc">${escapeHtml(item.desc || "")}</p>
           `;
+          const rmBtn = el.querySelector("[data-fc-rm]");
+          if (rmBtn && cmp) {
+            rmBtn.addEventListener("click", (e) => {
+              e.stopPropagation();
+              cmp.toggleEntryOnChar(charId, cat, item.id, item.name || item.en);
+              renderPopoverContent(type);
+            });
+          }
           fcBody.appendChild(el);
         });
         fcBody.scrollTop = 0;
@@ -2900,8 +2714,10 @@
 
         btnTracos.classList.toggle("active", type === "tracos");
         btnRotulos.classList.toggle("active", type === "rotulos");
+        if (btnItens) btnItens.classList.toggle("active", type === "itens");
         btnTracos.setAttribute("aria-expanded", String(type === "tracos"));
         btnRotulos.setAttribute("aria-expanded", String(type === "rotulos"));
+        if (btnItens) btnItens.setAttribute("aria-expanded", String(type === "itens"));
 
         fcPinBadge.textContent = state.pinnedPopover ? "Fixado" : "Passe o mouse / Clique";
         fcPinBadge.classList.toggle("pinned", state.pinnedPopover);
@@ -2922,11 +2738,13 @@
         floatingCard.classList.remove("visible");
         btnTracos.classList.remove("active");
         btnRotulos.classList.remove("active");
+        if (btnItens) btnItens.classList.remove("active");
         btnTracos.setAttribute("aria-expanded", "false");
         btnRotulos.setAttribute("aria-expanded", "false");
+        if (btnItens) btnItens.setAttribute("aria-expanded", "false");
       }
 
-      [btnTracos, btnRotulos].forEach((btn) => {
+      [btnTracos, btnRotulos, btnItens].filter(Boolean).forEach((btn) => {
         const type = btn.dataset.popover;
         btn.addEventListener("mouseenter", () => {
           if (!state.pinnedPopover) showPopover(type, false);
@@ -2959,7 +2777,8 @@
           state.activePopover &&
           !floatingCard.contains(e.target) &&
           !btnTracos.contains(e.target) &&
-          !btnRotulos.contains(e.target)
+          !btnRotulos.contains(e.target) &&
+          !(btnItens && btnItens.contains(e.target))
         ) {
           hidePopover(true);
         }
@@ -2968,40 +2787,30 @@
       /* ==========================================================================
          12. SISTEMA DE ROLAGEM 3D6 & CONCENTRAÇÃO
          ========================================================================== */
-      function roll3d6WithMode(bonus, mode) {
-        let d1 = Math.floor(Math.random() * 6) + 1;
-        let marvel = Math.floor(Math.random() * 6) + 1;
-        let d3 = Math.floor(Math.random() * 6) + 1;
-        let extraNote = "";
-
-        if (mode === "edge") {
-          const reroll = Math.floor(Math.random() * 6) + 1;
-          const vals = [d1, marvel, d3];
-          const minIdx = vals.indexOf(Math.min(...vals));
-          if (reroll > vals[minIdx]) {
-            vals[minIdx] = reroll;
-            extraNote = " (Edge aplicado)";
-          } else {
-            extraNote = " (Edge mantido)";
-          }
-          [d1, marvel, d3] = vals;
-        } else if (mode === "trouble") {
-          const reroll = Math.floor(Math.random() * 6) + 1;
-          const vals = [d1, marvel, d3];
-          const maxIdx = vals.indexOf(Math.max(...vals));
-          if (reroll < vals[maxIdx]) {
-            vals[maxIdx] = reroll;
-            extraNote = " (Trouble aplicado)";
-          } else {
-            extraNote = " (Trouble mantido)";
-          }
-          [d1, marvel, d3] = vals;
+      function roll3d6WithMode(bonus, mode, meta = null) {
+        let res;
+        if (window.GrimorioDice && typeof window.GrimorioDice.rollD616 === "function") {
+          res = window.GrimorioDice.rollD616(bonus, mode);
+        } else {
+          let d1 = Math.floor(Math.random() * 6) + 1;
+          let marvel = Math.floor(Math.random() * 6) + 1;
+          let d3 = Math.floor(Math.random() * 6) + 1;
+          const isFantastic = marvel === 1;
+          const isUltimateFantastic = d1 === 6 && marvel === 1 && d3 === 6;
+          const marvelScore = isFantastic ? 6 : marvel;
+          const total = d1 + marvelScore + d3 + (Number(bonus) || 0);
+          res = { d1, marvel, d3, marvelScore, bonus: Number(bonus) || 0, isFantastic, isUltimateFantastic, total, extraNote: "", rerolls: [] };
         }
-
-        const isFantastic = marvel === 1;
-        const marvelScore = isFantastic ? 6 : marvel;
-        const total = d1 + marvelScore + d3 + bonus;
-        return { d1, marvel, d3, marvelScore, isFantastic, total, extraNote };
+        if (window.GrimorioSfx) {
+          window.GrimorioSfx.play("dice");
+          if (res.isFantastic) {
+            setTimeout(() => window.GrimorioSfx && window.GrimorioSfx.celebrateFantastic(), 260);
+          }
+        }
+        if (meta && !meta.silent && window.GrimorioDice && typeof window.GrimorioDice.showRollOverlay === "function") {
+          window.GrimorioDice.showRollOverlay(res, meta);
+        }
+        return res;
       }
 
       function renderDamageCardHtml(dmg, damageLabel = "Saúde", fantasticEffect = "") {
@@ -3054,7 +2863,11 @@
         powerSelect.className = "login-input";
         powerSelect.style.padding = "8px 10px";
         powerSelect.style.fontSize = "13px";
-        def.concentrationOptions.forEach((opt) => {
+        const concOptions =
+          window.GrimorioCompendium && typeof window.GrimorioCompendium.computeDerivedBonuses === "function"
+            ? window.GrimorioCompendium.computeDerivedBonuses(charId).concPowers
+            : def.concentrationOptions;
+        concOptions.forEach((opt) => {
           const o = document.createElement("option");
           o.value = opt;
           o.textContent = opt;
@@ -3132,8 +2945,16 @@
             modeRow.appendChild(btn);
           });
         }
-        updateConcModes();
-        box.appendChild(modeRow);
+        const concEt =
+          window.GrimorioDice && typeof window.GrimorioDice.createEdgeTroubleControl === "function"
+            ? window.GrimorioDice.createEdgeTroubleControl()
+            : null;
+        if (concEt) {
+          box.appendChild(concEt.el);
+        } else {
+          updateConcModes();
+          box.appendChild(modeRow);
+        }
 
         const resultArea = document.createElement("div");
         resultArea.className = "roll-result-area";
@@ -3147,7 +2968,10 @@
           const tn = Math.max(1, parseInt(tnInput.value, 10) || 10);
           c.concTN = tn;
 
-          const res = roll3d6WithMode(attrObj.ability, state.rollMode);
+          const res = roll3d6WithMode(attrObj.ability, concEt ? concEt.getValue() : state.rollMode, {
+            actor: def.fullName,
+            title: `Concentração (${attrObj.label})`
+          });
           const success = res.total >= tn;
 
           if (!success && c.concentrating) {
@@ -3155,16 +2979,14 @@
             syncCharUI(charId, true);
           }
 
+          const diceHtml =
+            window.GrimorioDice && typeof window.GrimorioDice.renderDiceResultHtml === "function"
+              ? window.GrimorioDice.renderDiceResultHtml(res, `${attrObj.label} (vs NA ${tn})`)
+              : `<div class="dice-row"><div class="die-chip">${res.d1}</div><div class="die-chip marvel-die">${res.isFantastic ? "M" : res.marvel}</div><div class="die-chip">${res.d3}</div></div>
+                 <div class="roll-total-line">${attrObj.label}: <strong>${res.total}</strong> vs NA ${tn}</div>`;
+
           resultArea.innerHTML = `
-            <div class="dice-row">
-              <div class="die-chip">${res.d1}</div>
-              <div class="die-chip marvel-die">${res.isFantastic ? "M" : res.marvel}</div>
-              <div class="die-chip">${res.d3}</div>
-            </div>
-            <div class="roll-total-line">
-              ${attrObj.label} (${res.d1}+${res.marvelScore}+${res.d3} + ${attrObj.ability}): <strong>${res.total}</strong> vs NA ${tn}
-              ${res.isFantastic ? `<span class="roll-fantastic-tag">Fantástico!</span>` : ""}
-            </div>
+            ${diceHtml}
             <div class="conc-check-banner ${success ? "success" : "fail"}" style="width: 100%;">
               ${success ? "✦ CONCENTRAÇÃO MANTIDA!" : "✕ CONCENTRAÇÃO PERDIDA! (Desativada)"}
             </div>
@@ -3172,7 +2994,7 @@
 
           logSessionEvent(
             "concentration",
-            `Teste de Concentração: ${success ? "MANTIDA" : "PERDIDA"} (${res.total} vs NA ${tn})`,
+            `Teste de Concentração: ${success ? "MANTIDA" : "PERDIDA"} (${res.total} vs NA ${tn})${res.isUltimateFantastic ? " ✦ ULTIMATE!" : res.isFantastic ? " ★ FANTASTIC!" : ""}`,
             `Poder: ${c.concentrationPower} • ${attrObj.label} [${res.d1}, ${res.isFantastic ? "M(6)" : res.marvel}, ${res.d3}] + ${attrObj.ability}${res.extraNote}`,
             def.fullName
           );
@@ -3227,29 +3049,54 @@
          13. RENDERIZAÇÃO DA TABELA DE ATRIBUTOS, PODERES, FEED & INICIATIVA
          ========================================================================== */
       function renderAttributes() {
+        const charId = state.activeCharId;
         const def = getActiveCharDef();
+        const derived =
+          window.GrimorioCompendium && typeof window.GrimorioCompendium.computeDerivedBonuses === "function"
+            ? window.GrimorioCompendium.computeDerivedBonuses(charId)
+            : null;
         attrRowsContainer.innerHTML = "";
         def.attributes.forEach((attr) => {
+          const nonCombatVal = derived ? attr.ability + (derived.nonCombatBonus[attr.id] || 0) : attr.nonCombat;
+          const effAttr = { ...attr, nonCombat: nonCombatVal };
           const row = document.createElement("button");
           row.type = "button";
           row.className = "attr-row";
           row.innerHTML = `
             <div class="attr-cell-main">
-              <span class="attr-num">${attr.ability}</span>
-              <span class="attr-label">${attr.label}</span>
+              <span class="attr-num">${effAttr.ability}</span>
+              <span class="attr-label">${effAttr.label}</span>
             </div>
-            <div class="attr-num">${attr.defense}</div>
-            <div class="attr-num">${attr.nonCombat}</div>
+            <div class="attr-num">${effAttr.defense}</div>
+            <div class="attr-num">${effAttr.nonCombat}</div>
           `;
-          row.addEventListener("click", () => openAttributeModal(attr));
+          row.addEventListener("click", () => openAttributeModal(effAttr));
           attrRowsContainer.appendChild(row);
         });
       }
 
       function renderPowers() {
+        const charId = state.activeCharId;
         const def = getActiveCharDef();
+        const cmp = window.GrimorioCompendium;
+        const groups = cmp ? cmp.resolveCharPowerGroups(charId) : def.powerGroups;
+        const canEdit = cmp ? cmp.canEditChar(charId) : false;
+
+        if (sheetAddPowerBtn) sheetAddPowerBtn.classList.toggle("view-hidden", !canEdit);
+        if (sheetEditPowersBtn) {
+          sheetEditPowersBtn.classList.toggle("view-hidden", !canEdit);
+          if (!canEdit && state.sheetEditMode) state.sheetEditMode = false;
+          sheetEditPowersBtn.classList.toggle("active", state.sheetEditMode);
+          sheetEditPowersBtn.textContent = state.sheetEditMode ? "✓ Concluir" : "✎ Organizar";
+        }
+
         powersContainer.innerHTML = "";
-        def.powerGroups.forEach((group) => {
+        if (!groups.length) {
+          powersContainer.innerHTML = `<div class="fc-empty-msg" style="padding:18px 10px;">Nenhum poder equipado. Clique em <strong>+ Compêndio</strong> acima para adicionar.</div>`;
+          return;
+        }
+
+        groups.forEach((group) => {
           const groupEl = document.createElement("div");
           const titleEl = document.createElement("h3");
           titleEl.className = "power-group-title";
@@ -3260,20 +3107,57 @@
           listEl.className = "power-list";
 
           group.powers.forEach((power) => {
+            const rowWrap = document.createElement("div");
+            rowWrap.className = "power-row-wrap";
+
             const btn = document.createElement("button");
             btn.type = "button";
             btn.className = `power-item-btn${power.signature ? " is-signature" : ""}`;
+            const costTag = power.cost > 0 ? `<span class="power-mini-cost">${power.cost}F</span>` : "";
+            const concTag = power.usesConcentration || power.conc ? `<span class="power-mini-conc" title="Exige Concentração">C</span>` : "";
+            const noteTag = power.personalNote ? `<span class="power-mini-note" title="${escapeHtml(power.personalNote)}">✎</span>` : "";
             btn.innerHTML = `
-              <span class="power-icon" aria-hidden="true">${ICONS[group.iconKey] || ICONS.star}</span>
-              <span>${power.name}</span>${power.signature ? `<span class="power-sig-badge">★ DESTAQUE</span>` : ""}
+              <span class="power-icon" aria-hidden="true">${ICONS[power.iconKey || group.iconKey] || ICONS.star}</span>
+              <span class="power-item-label">${escapeHtml(power.name)}</span>
+              <span class="power-item-chips">${power.signature ? `<span class="power-sig-badge">★</span>` : ""}${concTag}${costTag}${noteTag}</span>
             `;
             btn.addEventListener("click", () => openPowerModal(power, group));
-            listEl.appendChild(btn);
+            rowWrap.appendChild(btn);
+
+            if (state.sheetEditMode && canEdit && cmp && power.id) {
+              const tools = document.createElement("div");
+              tools.className = "power-edit-tools";
+              tools.innerHTML = `
+                <button type="button" class="pwr-ord-btn" data-dir="-1" title="Mover para cima">↑</button>
+                <button type="button" class="pwr-ord-btn" data-dir="1" title="Mover para baixo">↓</button>
+                <button type="button" class="pwr-ord-btn is-del" data-del="1" title="Remover poder da ficha">×</button>
+              `;
+              tools.querySelectorAll("[data-dir]").forEach((b) => {
+                b.addEventListener("click", (e) => {
+                  e.stopPropagation();
+                  cmp.moveEntryOrder(charId, "powers", power.id, Number(b.dataset.dir));
+                });
+              });
+              tools.querySelector("[data-del]").addEventListener("click", (e) => {
+                e.stopPropagation();
+                cmp.toggleEntryOnChar(charId, "powers", power.id, power.name);
+              });
+              rowWrap.appendChild(tools);
+            }
+
+            listEl.appendChild(rowWrap);
           });
 
           groupEl.appendChild(listEl);
           powersContainer.appendChild(groupEl);
         });
+      }
+
+      function refreshActiveSheetModular() {
+        if (!state.activeCharId) return;
+        renderAttributes();
+        renderPowers();
+        if (state.activePopover) renderPopoverContent(state.activePopover);
       }
 
       function formatLogTime(ts) {
@@ -3286,6 +3170,7 @@
       }
 
       function renderGmFeed() {
+        emitCoreEvent("feed");
         gmFeedList.innerHTML = "";
         const filtered =
           state.feedFilter === "all"
@@ -3314,6 +3199,9 @@
 
       function renderGmInitiative() {
         emitCoreEvent("initiative");
+        if (window.GrimorioDice && typeof window.GrimorioDice.getSortedInitiative === "function") {
+          return; // Renderização completa assumida por js/dice_init.js via evento grimorio:initiative
+        }
         gmRoundNum.textContent = state.gmRound;
         gmInitList.innerHTML = "";
 
@@ -3422,6 +3310,12 @@
           { id: "edge", label: "Edge (Vant.)" }
         ];
 
+        const attrEt =
+          window.GrimorioDice && typeof window.GrimorioDice.createEdgeTroubleControl === "function"
+            ? window.GrimorioDice.createEdgeTroubleControl()
+            : null;
+        const modeControlEl = attrEt ? attrEt.el : modeRow;
+
         let drInput = null;
         if (isOffensive) {
           const drRow = document.createElement("div");
@@ -3437,10 +3331,10 @@
           drInput.addEventListener("input", () => {
             if (lastRoll) renderRollAndDamage(lastRoll);
           });
-          roller.appendChild(modeRow);
+          roller.appendChild(modeControlEl);
           roller.appendChild(drRow);
         } else {
-          roller.appendChild(modeRow);
+          roller.appendChild(modeControlEl);
         }
 
         const resultArea = document.createElement("div");
@@ -3496,28 +3390,34 @@
             dmgHtml = renderDamageCardHtml(dmg, "Saúde", "");
           }
 
-          resultArea.innerHTML = `
-            <div class="dice-row">
-              <div class="die-chip" title="Dado 1">${rollRes.d1}</div>
-              <div class="die-chip marvel-die" title="Dado Marvel (1 = Fantástico / 6)">${rollRes.isFantastic ? "M" : rollRes.marvel}</div>
-              <div class="die-chip" title="Dado 3">${rollRes.d3}</div>
-            </div>
-            <div class="roll-total-line">
-              Acerto (${rollRes.d1}+${rollRes.marvelScore}+${rollRes.d3} + ${attr.ability}): <strong>${rollRes.total}</strong>
-              ${rollRes.isFantastic ? `<span class="roll-fantastic-tag">Fantástico!</span>` : ""}
-              ${rollRes.extraNote ? `<span style="color:var(--text-muted);font-size:11px;">${rollRes.extraNote}</span>` : ""}
-            </div>
-            ${dmgHtml}
-          `;
+          const diceHtml =
+            window.GrimorioDice && typeof window.GrimorioDice.renderDiceResultHtml === "function"
+              ? window.GrimorioDice.renderDiceResultHtml(rollRes, "Acerto")
+              : `<div class="dice-row"><div class="die-chip">${rollRes.d1}</div><div class="die-chip marvel-die">${rollRes.isFantastic ? "M" : rollRes.marvel}</div><div class="die-chip">${rollRes.d3}</div></div>
+                 <div class="roll-total-line">Acerto (${rollRes.d1}+${rollRes.marvelScore}+${rollRes.d3} + ${attr.ability}): <strong>${rollRes.total}</strong></div>`;
+
+          resultArea.innerHTML = `${diceHtml}${dmgHtml}`;
         }
 
         function executeRoll() {
-          const res = roll3d6WithMode(attr.ability, state.rollMode);
+          const res = roll3d6WithMode(
+            attr.ability,
+            attrEt ? attrEt.getValue() : state.rollMode,
+            isOffensive ? null : { actor: def.fullName, title: attr.label }
+          );
           lastRoll = res;
           renderRollAndDamage(res);
+          const fantLabel = res.isUltimateFantastic ? " ✦ ULTIMATE FANTASTIC!" : res.isFantastic ? " ★ FANTASTIC!" : "";
 
           if (isOffensive) {
             const dmg = computeAttrDamage(res);
+            if (window.GrimorioDice && typeof window.GrimorioDice.showRollOverlay === "function") {
+              window.GrimorioDice.showRollOverlay(res, {
+                actor: def.fullName,
+                title: attr.label,
+                damageText: `Dano: ${dmg.finalDamage}`
+              });
+            }
             const summaryLine = `${attr.label}: ${res.total} | Dano: ${dmg.finalDamage} [${res.d1}, ${res.isFantastic ? "M(6)" : res.marvel}, ${res.d3}] + ${attr.ability}${res.extraNote}`;
             c.rollHistory.unshift(summaryLine);
             if (c.rollHistory.length > 6) c.rollHistory.pop();
@@ -3525,7 +3425,7 @@
 
             logSessionEvent(
               "roll",
-              `Rolou ${attr.label}: ${res.total}${res.isFantastic ? " ★ FANTÁSTICO!" : ""} • Dano: ${dmg.finalDamage}`,
+              `Rolou ${attr.label}: ${res.total}${fantLabel} • Dano: ${dmg.finalDamage}`,
               `Dados: [${res.d1}, ${res.isFantastic ? "M(6)" : res.marvel}, ${res.d3}] + ${attr.ability}${res.extraNote} | Dano de Saúde: ${dmg.finalDamage} | Fórmula: ${dmg.formulaText} | DR alvo: ${dmg.targetDR}`,
               def.fullName
             );
@@ -3537,7 +3437,7 @@
 
             logSessionEvent(
               "roll",
-              `Rolou ${attr.label}: ${res.total}${res.isFantastic ? " ★ FANTÁSTICO!" : ""}`,
+              `Rolou ${attr.label}: ${res.total}${fantLabel}`,
               `Dados: [${res.d1}, ${res.isFantastic ? "M(6)" : res.marvel}, ${res.d3}] + ${attr.ability}${res.extraNote}`,
               def.fullName
             );
@@ -3578,6 +3478,55 @@
         const charId = state.activeCharId;
         const def = getActiveCharDef();
         const c = getActiveCharState();
+        const cmp = window.GrimorioCompendium;
+        const maxFocusPerUse = Math.max(5, (c.rank || 4) * 5);
+
+        function buildPowerExtrasEl() {
+          const wrap = document.createElement("div");
+          wrap.className = "power-modal-extras";
+          if (power.grid && cmp && typeof cmp.formatGridBadges === "function") {
+            const html = cmp.formatGridBadges(power, c.rank || 4);
+            if (html) {
+              const gBox = document.createElement("div");
+              gBox.className = "power-grid-box";
+              gBox.innerHTML = `<div class="power-grid-box-lbl">INTERAÇÃO TÁTICA NO GRID (1 casa = 1,5 m)</div>${html}`;
+              wrap.appendChild(gBox);
+            }
+          }
+          if (power.id && cmp && cmp.canEditChar(charId)) {
+            const noteVal = (c.powerNotes && c.powerNotes[power.id]) || "";
+            const noteBox = document.createElement("div");
+            noteBox.className = "power-note-box";
+            noteBox.innerHTML = `
+              <label class="power-note-lbl">Nota / Customização pessoal deste poder (salva por ID)</label>
+              <div class="power-note-row">
+                <input type="text" class="init-input" maxlength="240" placeholder="Ex: Variante visual, lembrete de gatilho ou bônus de cena..." value="${escapeHtml(noteVal)}" />
+                <button type="button" class="small-btn">Salvar Nota</button>
+              </div>
+            `;
+            const inp = noteBox.querySelector("input");
+            noteBox.querySelector("button").addEventListener("click", () => {
+              cmp.setPowerNote(charId, power.id, inp.value);
+              renderPowers();
+              showToast("Nota do poder salva.");
+            });
+            wrap.appendChild(noteBox);
+          }
+          return wrap.childElementCount ? wrap : null;
+        }
+
+        function attachGridAction(actionsArr) {
+          if (power.grid && window.GrimorioMap && typeof window.GrimorioMap.projectPowerOnGrid === "function") {
+            actionsArr.push({
+              label: "▦ Projetar no Grid",
+              secondary: true,
+              onClick: () => {
+                closeModal();
+                window.GrimorioMap.projectPowerOnGrid({ charId, power });
+              }
+            });
+          }
+        }
 
         /* CASO 1: PODER COM ATAQUE / CÁLCULO DE DANO d616 */
         if (power.attack) {
@@ -3590,6 +3539,9 @@
 
           const box = document.createElement("div");
           box.className = "roller-box";
+
+          const extrasEl = buildPowerExtrasEl();
+          if (extrasEl) box.appendChild(extrasEl);
 
           const modeRow = document.createElement("div");
           modeRow.className = "roll-mode-row";
@@ -3612,8 +3564,16 @@
               modeRow.appendChild(btn);
             });
           }
-          updatePowerModes();
-          box.appendChild(modeRow);
+          const powerEt =
+            window.GrimorioDice && typeof window.GrimorioDice.createEdgeTroubleControl === "function"
+              ? window.GrimorioDice.createEdgeTroubleControl()
+              : null;
+          if (powerEt) {
+            box.appendChild(powerEt.el);
+          } else {
+            updatePowerModes();
+            box.appendChild(modeRow);
+          }
 
           let drInput = null;
           let focusSlider = null;
@@ -3638,16 +3598,17 @@
             box.appendChild(drRow);
 
             if (atk.canBoostWithFocus) {
+              const maxExtra = Math.max(0, Math.floor((maxFocusPerUse - (power.cost || 0)) / 2) * 2);
               const boostBox = document.createElement("div");
               boostBox.className = "focus-boost-box";
               boostBox.innerHTML = `
                 <div class="focus-boost-top">
-                  <span>Amplificar com Focus Extra (+1 dano / 2 Focus)</span>
+                  <span>Amplificar com Focus Extra (+1 dano / 2 Focus • máx. ${maxFocusPerUse} Foco)</span>
                   <strong data-boost-text>0 Focus (+0 dano)</strong>
                 </div>
-                <input type="range" class="focus-boost-slider" min="0" max="20" step="2" value="0" />
+                <input type="range" class="focus-boost-slider" min="0" max="${maxExtra}" step="2" value="0" />
                 <div style="font-size: 10.5px; color: var(--text-muted);" data-total-cost-line>
-                  Custo total: ${power.cost} Focus (Disponível: ${c.focus})
+                  Custo total: ${power.cost} Focus (Disponível: ${c.focus} • Limite 5×P: ${maxFocusPerUse})
                 </div>
               `;
               focusSlider = boostBox.querySelector("input");
@@ -3658,7 +3619,7 @@
                 const extra = parseInt(focusSlider.value, 10) || 0;
                 const bonusDmg = Math.floor(extra / 2);
                 focusBoostLabel.textContent = `${extra} Focus (+${bonusDmg} dano)`;
-                totalCostLine.textContent = `Custo total: ${power.cost + extra} Focus (Disponível: ${c.focus})`;
+                totalCostLine.textContent = `Custo total: ${power.cost + extra} Focus (Disponível: ${c.focus} • Limite 5×P: ${maxFocusPerUse})`;
                 if (formulaPreviewEl) {
                   formulaPreviewEl.textContent = formatBaseDamageFormula(charId, atk.attr, bonusDmg);
                 }
@@ -3701,62 +3662,67 @@
               );
             }
 
-            resultArea.innerHTML = `
-              <div class="dice-row">
-                <div class="die-chip" title="Dado 1">${rollRes.d1}</div>
-                <div class="die-chip marvel-die" title="Dado Marvel (1 = Fantástico / 6)">${rollRes.isFantastic ? "M" : rollRes.marvel}</div>
-                <div class="die-chip" title="Dado 3">${rollRes.d3}</div>
-              </div>
-              <div class="roll-total-line">
-                Acerto (${rollRes.d1}+${rollRes.marvelScore}+${rollRes.d3} + ${attrObj.ability}): <strong>${rollRes.total}</strong> vs Defesa de ${atk.vsDefense}
-                ${rollRes.isFantastic ? `<span class="roll-fantastic-tag">Fantástico!</span>` : ""}
-                ${rollRes.extraNote ? `<span style="color:var(--text-muted);font-size:11px;">${rollRes.extraNote}</span>` : ""}
-              </div>
-              ${dmgBlock}
-            `;
+            const diceHtml =
+              window.GrimorioDice && typeof window.GrimorioDice.renderDiceResultHtml === "function"
+                ? window.GrimorioDice.renderDiceResultHtml(rollRes, `Acerto vs ${atk.vsDefense}`)
+                : `<div class="dice-row"><div class="die-chip">${rollRes.d1}</div><div class="die-chip marvel-die">${rollRes.isFantastic ? "M" : rollRes.marvel}</div><div class="die-chip">${rollRes.d3}</div></div>
+                   <div class="roll-total-line">Acerto: <strong>${rollRes.total}</strong> vs Defesa de ${atk.vsDefense}</div>`;
+
+            resultArea.innerHTML = `${diceHtml}${dmgBlock}`;
           }
 
           function executePowerAttack() {
             const extraFocus = focusSlider ? parseInt(focusSlider.value, 10) || 0 : 0;
             const totalFocusCost = (power.cost || 0) + extraFocus;
 
-            if (totalFocusCost > 0 && c.focus < totalFocusCost) {
-              showToast(`Focus insuficiente (${c.focus} disponível para custo total de ${totalFocusCost} Focus).`);
+            if (totalFocusCost > 0 && c.focus - totalFocusCost < 1) {
+              showToast(`Focus insuficiente (regra d616: não pode gastar voluntariamente abaixo de 1 Foco; disponível: ${c.focus}).`);
               return;
             }
 
             if (totalFocusCost > 0) {
               c.focus = Math.max(-c.focusMax, c.focus - totalFocusCost);
             }
-            if (power.usesConcentration && c.saude > 0 && c.focus > 0) {
+            if ((power.usesConcentration || power.conc) && c.saude > 0 && c.focus > 0) {
               c.concentrating = true;
               c.concentrationPower = power.name;
             }
-            if (totalFocusCost > 0 || power.usesConcentration) {
+            if (totalFocusCost > 0 || power.usesConcentration || power.conc) {
               syncCharUI(charId, true);
             }
 
-            const res = roll3d6WithMode(attrObj.ability, powerMode);
+            const res = roll3d6WithMode(attrObj.ability, powerEt ? powerEt.getValue() : powerMode);
             lastRoll = res;
             lastFocusBoostUsed = extraFocus;
             renderAttackResult(res, extraFocus);
+            const fantLabel = res.isUltimateFantastic ? " ✦ ULTIMATE FANTASTIC!" : res.isFantastic ? " ★ FANTASTIC!" : "";
 
             if (atk.noDamage) {
+              if (window.GrimorioDice && typeof window.GrimorioDice.showRollOverlay === "function") {
+                window.GrimorioDice.showRollOverlay(res, { actor: def.fullName, title: power.name });
+              }
               logSessionEvent(
                 "roll",
-                `${power.name}: Acerto ${res.total} vs ${atk.vsDefense}${res.isFantastic ? " ★ FANTÁSTICO!" : ""}`,
-                `Dados: [${res.d1}, ${res.isFantastic ? "M(6)" : res.marvel}, ${res.d3}] + ${attrObj.ability}${res.extraNote}${totalFocusCost > 0 ? ` | Custo: −${totalFocusCost} Focus` : ""}${power.usesConcentration ? " | Concentração ativa" : ""}${res.isFantastic && atk.fantasticEffect ? ` | Efeito: ${atk.fantasticEffect}` : ""}`,
+                `${power.name}: Acerto ${res.total} vs ${atk.vsDefense}${fantLabel}`,
+                `Dados: [${res.d1}, ${res.isFantastic ? "M(6)" : res.marvel}, ${res.d3}] + ${attrObj.ability}${res.extraNote}${totalFocusCost > 0 ? ` | Custo: −${totalFocusCost} Focus` : ""}${power.usesConcentration || power.conc ? " | Concentração ativa" : ""}${res.isFantastic && atk.fantasticEffect ? ` | Efeito: ${atk.fantasticEffect}` : ""}`,
                 def.fullName
               );
             } else {
               const dmg = computePowerDamage(res, extraFocus);
               const dmgKind = atk.damageType === "focus" ? "Focus" : "Saúde";
+              if (window.GrimorioDice && typeof window.GrimorioDice.showRollOverlay === "function") {
+                window.GrimorioDice.showRollOverlay(res, {
+                  actor: def.fullName,
+                  title: power.name,
+                  damageText: `Dano (${dmgKind}): ${dmg.finalDamage}`
+                });
+              }
               const effectNote = res.isFantastic && atk.fantasticEffect ? ` | Efeito Fantástico: ${atk.fantasticEffect}` : "";
               const costNote = totalFocusCost > 0 ? ` | Custo: −${totalFocusCost} Focus${extraFocus > 0 ? ` (+${Math.floor(extraFocus / 2)} bônus dano)` : ""}` : "";
 
               logSessionEvent(
                 "roll",
-                `${power.name}: Acerto ${res.total} vs ${atk.vsDefense}${res.isFantastic ? " ★ FANTÁSTICO!" : ""} • Dano (${dmgKind}): ${dmg.finalDamage}`,
+                `${power.name}: Acerto ${res.total} vs ${atk.vsDefense}${fantLabel} • Dano (${dmgKind}): ${dmg.finalDamage}`,
                 `Dano de ${dmgKind}: ${dmg.finalDamage} | Fórmula: ${dmg.formulaText} | DR alvo: ${dmg.targetDR} | Dados: [${res.d1}, ${res.isFantastic ? "M(6)" : res.marvel}, ${res.d3}] + ${attrObj.ability}${res.extraNote}${costNote}${effectNote}`,
                 def.fullName
               );
@@ -3765,45 +3731,56 @@
             if (focusSlider) {
               const costLine = box.querySelector("[data-total-cost-line]");
               if (costLine) {
-                costLine.textContent = `Custo total: ${power.cost + extraFocus} Focus (Disponível: ${c.focus})`;
+                costLine.textContent = `Custo total: ${power.cost + extraFocus} Focus (Disponível: ${c.focus} • Limite 5×P: ${maxFocusPerUse})`;
               }
             }
           }
 
           const badges = [
-            { label: "Custo Base", value: power.cost > 0 ? `${power.cost} Focus` : "Sem custo" },
+            { label: "Custo Base", value: power.costText || (power.cost > 0 ? `${power.cost} Focus` : "0 Focus") },
+            { label: "Ação", value: power.action || "Padrão" },
             { label: "Ataque", value: `${attrObj.label} (+${attrObj.ability}) vs ${atk.vsDefense}` }
           ];
+          if (power.pre && power.pre !== "Nenhum") {
+            badges.push({ label: "Pré-req.", value: power.pre });
+          }
           if (!atk.noDamage) {
             badges.push({
               label: atk.halfOnNormal ? "Dano (½ normal)" : atk.damageType === "focus" ? "Dano de Focus" : "Dano Base",
               value: formatBaseDamageFormula(charId, atk.attr)
             });
           }
-          badges.push({ label: "Alcance", value: power.range });
+          if (power.range) badges.push({ label: "Alcance", value: power.range });
+
+          const atkActions = [
+            {
+              label: atk.noDamage ? "Rolar Ataque Tático (3d6)" : "Atacar & Calcular Dano (3d6)",
+              onClick: executePowerAttack
+            }
+          ];
+          attachGridAction(atkActions);
 
           openModal({
-            iconHtml: ICONS[group.iconKey] || ICONS.star,
+            iconHtml: ICONS[power.iconKey || group.iconKey] || ICONS.star,
             category: `${group.title} • Rank ${c.rank}`,
             title: power.name,
             badges,
             description: power.desc,
             customEl: box,
-            actions: [
-              {
-                label: atk.noDamage ? "Rolar Ataque Tático (3d6)" : "Atacar & Calcular Dano (3d6)",
-                onClick: executePowerAttack
-              }
-            ]
+            actions: atkActions
           });
           return;
         }
 
-        /* CASO 2: DO THIS ALL DAY (Gasta Focus → Recupera 2 Saúde por 1 Focus) */
+        /* CASO 2: DO THIS ALL DAY (Mín. 5 Foco, Máx. 5×P → Recupera 2 Saúde por 1 Foco) */
         if (power.recovery) {
           const ratio = power.recovery.ratioHealthPerFocus || 2;
+          const minFocus = power.recovery.minFocus || 5;
           const box = document.createElement("div");
           box.className = "vital-editor";
+
+          const extrasEl = buildPowerExtrasEl();
+          if (extrasEl) box.appendChild(extrasEl);
 
           const quickRow = document.createElement("div");
           quickRow.className = "vital-quick-btns";
@@ -3811,20 +3788,20 @@
 
           const inputGroup = document.createElement("div");
           inputGroup.className = "vital-input-group";
-          inputGroup.innerHTML = `<label>Focus a Gastar (Disponível: ${c.focus})</label>`;
+          inputGroup.innerHTML = `<label>Focus a Gastar (Mín: ${minFocus} • Máx 5×P: ${maxFocusPerUse} • Disp: ${c.focus})</label>`;
           const spendInput = document.createElement("input");
           spendInput.type = "number";
           spendInput.className = "vital-editor-input";
-          spendInput.min = 1;
-          spendInput.max = Math.max(1, c.focus);
-          spendInput.value = Math.min(power.recovery.defaultFocusSpend || 10, Math.max(1, c.focus));
+          spendInput.min = minFocus;
+          spendInput.max = Math.min(maxFocusPerUse, Math.max(minFocus, c.focus - 1));
+          spendInput.value = Math.min(power.recovery.defaultFocusSpend || 10, maxFocusPerUse);
           inputGroup.appendChild(spendInput);
 
           const previewEl = document.createElement("div");
           previewEl.className = "damage-result-card";
 
           function updateRecoveryPreview() {
-            const spend = Math.max(0, parseInt(spendInput.value, 10) || 0);
+            const spend = Math.max(minFocus, Math.min(maxFocusPerUse, parseInt(spendInput.value, 10) || minFocus));
             const rawHeal = spend * ratio;
             const targetSaude = Math.min(c.saudeMax, c.saude + rawHeal);
             const actualHeal = Math.max(0, targetSaude - c.saude);
@@ -3839,7 +3816,7 @@
             `;
           }
 
-          [5, 10, 15, 20].forEach((val) => {
+          [5, 10, 15, 20].filter((v) => v >= minFocus && v <= maxFocusPerUse).forEach((val) => {
             const btn = document.createElement("button");
             btn.type = "button";
             btn.className = "quick-btn";
@@ -3858,13 +3835,13 @@
           updateRecoveryPreview();
 
           openModal({
-            iconHtml: ICONS[group.iconKey] || ICONS.star,
+            iconHtml: ICONS[power.iconKey || group.iconKey] || ICONS.star,
             category: group.title,
             title: power.name,
             badges: [
-              { label: "Taxa", value: "2 Saúde por 1 Focus" },
-              { label: "Saúde Atual", value: `${c.saude} / ${c.saudeMax}` },
-              { label: "Focus Atual", value: `${c.focus} / ${c.focusMax}` }
+              { label: "Taxa", value: "2 Saúde / 1 Focus" },
+              { label: "Custo", value: `${minFocus}–${maxFocusPerUse} Focus` },
+              { label: "Ação", value: power.action || "Padrão" }
             ],
             description: power.desc,
             customEl: box,
@@ -3872,13 +3849,13 @@
               {
                 label: "Recuperar Saúde (2:1 Focus)",
                 onClick: () => {
-                  const spend = Math.max(0, parseInt(spendInput.value, 10) || 0);
-                  if (spend <= 0) {
-                    showToast("Informe quantos pontos de Focus deseja gastar.");
+                  const spend = parseInt(spendInput.value, 10) || 0;
+                  if (spend < minFocus || spend > maxFocusPerUse) {
+                    showToast(`Informe entre ${minFocus} e ${maxFocusPerUse} Focus (limite 5×P).`);
                     return;
                   }
-                  if (c.focus < spend) {
-                    showToast(`Focus insuficiente (${c.focus} disponível para gastar ${spend}).`);
+                  if (c.focus - spend < 1) {
+                    showToast(`Focus insuficiente (não pode cair abaixo de 1 Foco voluntariamente).`);
                     return;
                   }
                   const oldSaude = c.saude;
@@ -3908,33 +3885,38 @@
           return;
         }
 
-        /* CASO 3: HEALING HANDS (Cura de Saúde em si ou aliado) */
+        /* CASO 3: HEALING HANDS (Oficial: Mín. 10 Foco, Máx. 5×P → 1 Saúde por 1 Foco gasto) */
         if (power.healing) {
+          const minFocus = power.healing.minFocus || 10;
           const box = document.createElement("div");
           box.className = "vital-editor";
+
+          const extrasEl = buildPowerExtrasEl();
+          if (extrasEl) box.appendChild(extrasEl);
 
           const grid = document.createElement("div");
           grid.className = "vital-inputs-grid";
 
           const amtGroup = document.createElement("div");
           amtGroup.className = "vital-input-group";
-          amtGroup.innerHTML = `<label>Pontos de Cura</label>`;
+          amtGroup.innerHTML = `<label>Foco a Gastar = Saúde Curada (Mín ${minFocus} • Máx ${maxFocusPerUse})</label>`;
           const amtInput = document.createElement("input");
           amtInput.type = "number";
           amtInput.className = "vital-editor-input";
-          amtInput.min = 1;
-          amtInput.value = power.healing.defaultAmount || 15;
+          amtInput.min = minFocus;
+          amtInput.max = maxFocusPerUse;
+          amtInput.value = Math.max(minFocus, Math.min(maxFocusPerUse, power.healing.defaultAmount || minFocus));
           amtGroup.appendChild(amtInput);
 
           const tgtGroup = document.createElement("div");
           tgtGroup.className = "vital-input-group";
-          tgtGroup.innerHTML = `<label>Alvo da Cura</label>`;
+          tgtGroup.innerHTML = `<label>Alvo da Cura (Toque)</label>`;
           const tgtSelect = document.createElement("select");
           tgtSelect.className = "login-input";
           tgtSelect.style.padding = "9px 10px";
           tgtSelect.style.fontSize = "12.5px";
           tgtSelect.innerHTML = `
-            <option value="ally">Aliado (anunciar no Feed)</option>
+            <option value="ally">Aliado tocado (anunciar no Feed)</option>
             <option value="self">Em si mesmo (aplicar na Saúde)</option>
           `;
           tgtGroup.appendChild(tgtSelect);
@@ -3943,60 +3925,67 @@
           grid.appendChild(tgtGroup);
           box.appendChild(grid);
 
+          const healActions = [
+            {
+              label: "Conjurar Cura (1:1 Focus)",
+              onClick: () => {
+                const spendVal = parseInt(amtInput.value, 10) || 0;
+                if (spendVal < minFocus || spendVal > maxFocusPerUse) {
+                  showToast(`Healing Hands exige entre ${minFocus} e ${maxFocusPerUse} Focus.`);
+                  return;
+                }
+                if (c.focus - spendVal < 1) {
+                  showToast(`Focus insuficiente (disponível: ${c.focus}; não pode cair abaixo de 1 Foco).`);
+                  return;
+                }
+                const oldFocus = c.focus;
+                const oldSaude = c.saude;
+                c.focus = Math.max(-c.focusMax, c.focus - spendVal);
+
+                const isSelf = tgtSelect.value === "self";
+                if (isSelf) {
+                  c.saude = Math.min(c.saudeMax, c.saude + spendVal);
+                }
+                syncCharUI(charId, true);
+                closeModal();
+
+                logSessionEvent(
+                  "power",
+                  isSelf
+                    ? `Usou ${power.name} em si mesmo (+${c.saude - oldSaude} Saúde, −${spendVal} Focus)`
+                    : `Usou ${power.name} em aliado (+${spendVal} Saúde, −${spendVal} Focus)`,
+                  isSelf
+                    ? `Saúde: ${oldSaude} → ${c.saude} | Focus: ${oldFocus} → ${c.focus}`
+                    : `Focus: ${oldFocus} → ${c.focus} | Cura de ${spendVal} Saúde anunciada para o alvo tocado.`,
+                  def.fullName
+                );
+                showToast(
+                  isSelf
+                    ? `${power.name}: +${c.saude - oldSaude} Saúde (−${spendVal} Focus).`
+                    : `${power.name} conjurado em aliado (+${spendVal} Saúde, −${spendVal} Focus).`,
+                  () => {
+                    c.saude = oldSaude;
+                    c.focus = oldFocus;
+                    syncCharUI(charId, true);
+                  }
+                );
+              }
+            }
+          ];
+          attachGridAction(healActions);
+
           openModal({
-            iconHtml: ICONS[group.iconKey] || ICONS.star,
+            iconHtml: ICONS[power.iconKey || group.iconKey] || ICONS.star,
             category: group.title,
             title: power.name,
             badges: [
-              { label: "Custo", value: `${power.cost} Focus` },
-              { label: "Ação", value: power.action },
-              { label: "Alcance", value: power.range }
+              { label: "Custo", value: `${minFocus}–${maxFocusPerUse} Focus (1:1)` },
+              { label: "Ação", value: power.action || "Padrão" },
+              { label: "Alcance", value: power.range || "Toque" }
             ],
             description: power.desc,
             customEl: box,
-            actions: [
-              {
-                label: `Conjurar Cura (−${power.cost} Focus)`,
-                onClick: () => {
-                  if (c.focus < power.cost) {
-                    showToast(`Focus insuficiente (${c.focus} disponível para custo ${power.cost}).`);
-                    return;
-                  }
-                  const healVal = Math.max(1, parseInt(amtInput.value, 10) || 15);
-                  const oldFocus = c.focus;
-                  const oldSaude = c.saude;
-                  c.focus = Math.max(-c.focusMax, c.focus - power.cost);
-
-                  const isSelf = tgtSelect.value === "self";
-                  if (isSelf) {
-                    c.saude = Math.min(c.saudeMax, c.saude + healVal);
-                  }
-                  syncCharUI(charId, true);
-                  closeModal();
-
-                  logSessionEvent(
-                    "power",
-                    isSelf
-                      ? `Usou ${power.name} em si mesmo (+${c.saude - oldSaude} Saúde, −${power.cost} Focus)`
-                      : `Usou ${power.name} em aliado (+${healVal} Saúde, −${power.cost} Focus)`,
-                    isSelf
-                      ? `Saúde: ${oldSaude} → ${c.saude} | Focus: ${oldFocus} → ${c.focus}`
-                      : `Focus: ${oldFocus} → ${c.focus} | Cura anunciada para o alvo tocado.`,
-                    def.fullName
-                  );
-                  showToast(
-                    isSelf
-                      ? `${power.name}: +${c.saude - oldSaude} Saúde (−${power.cost} Focus).`
-                      : `${power.name} conjurado em aliado (+${healVal} Saúde, −${power.cost} Focus).`,
-                    () => {
-                      c.saude = oldSaude;
-                      c.focus = oldFocus;
-                      syncCharUI(charId, true);
-                    }
-                  );
-                }
-              }
-            ]
+            actions: healActions
           });
           return;
         }
@@ -4007,13 +3996,13 @@
           actions.push({
             label: `Usar / Conjurar (−${power.cost} Focus)`,
             onClick: () => {
-              if (c.focus < power.cost) {
-                showToast(`Focus insuficiente (${c.focus} disponível para custo ${power.cost}).`);
+              if (c.focus - power.cost < 1) {
+                showToast(`Focus insuficiente (${c.focus} disponível; não pode cair abaixo de 1 Foco).`);
                 return;
               }
               const oldFocus = c.focus;
               c.focus = Math.max(-c.focusMax, c.focus - power.cost);
-              if (power.usesConcentration && c.saude > 0 && c.focus > 0) {
+              if ((power.usesConcentration || power.conc) && c.saude > 0 && c.focus > 0) {
                 c.concentrating = true;
                 c.concentrationPower = power.name;
               }
@@ -4023,14 +4012,14 @@
               logSessionEvent(
                 "power",
                 `Usou ${power.name} (−${power.cost} Focus)`,
-                power.usesConcentration
+                power.usesConcentration || power.conc
                   ? `Focus: ${oldFocus} → ${c.focus} • Concentração ativada automaticamente.`
                   : `Focus: ${oldFocus} → ${c.focus}`,
                 def.fullName
               );
 
               showToast(
-                power.usesConcentration
+                power.usesConcentration || power.conc
                   ? `${power.name} ativado (−${power.cost} Focus) • Concentração ativa!`
                   : `${power.name} ativado (−${power.cost} Focus).`,
                 () => {
@@ -4042,10 +4031,10 @@
           });
         } else {
           actions.push({
-            label: power.usesConcentration ? "Usar & Ativar Concentração" : "Usar Habilidade (Anunciar)",
+            label: power.usesConcentration || power.conc ? "Usar & Ativar Concentração" : "Usar Habilidade (Anunciar)",
             onClick: () => {
               let concActivated = false;
-              if (power.usesConcentration && c.saude > 0 && c.focus > 0) {
+              if ((power.usesConcentration || power.conc) && c.saude > 0 && c.focus > 0) {
                 c.concentrating = true;
                 c.concentrationPower = power.name;
                 concActivated = true;
@@ -4054,7 +4043,7 @@
               logSessionEvent(
                 "power",
                 `Usou ${power.name}`,
-                `Ação: ${power.action} • Alcance: ${power.range}${concActivated ? " • Concentração ativada automaticamente." : ""}`,
+                `Ação: ${power.action || "Padrão"} • Alcance: ${power.range || "Pessoal"}${concActivated ? " • Concentração ativada automaticamente." : ""}`,
                 def.fullName
               );
               closeModal();
@@ -4066,17 +4055,23 @@
             }
           });
         }
+        attachGridAction(actions);
+
+        const utilBadges = [
+          { label: "Custo", value: power.costText || (power.cost > 0 ? `${power.cost} Focus` : "0 Focus") },
+          { label: "Ação", value: power.action || "Padrão" },
+          { label: "Duração", value: power.duration || (power.conc ? "Concentração" : "Instantânea") },
+          { label: "Alcance", value: power.range || "Pessoal" }
+        ];
+        if (power.pre && power.pre !== "Nenhum") utilBadges.push({ label: "Pré-req.", value: power.pre });
 
         openModal({
-          iconHtml: ICONS[group.iconKey] || ICONS.star,
+          iconHtml: ICONS[power.iconKey || group.iconKey] || ICONS.star,
           category: group.title,
           title: power.name,
-          badges: [
-            { label: "Custo", value: power.cost > 0 ? `${power.cost} Focus` : "Sem custo" },
-            { label: "Ação", value: power.action },
-            { label: "Alcance", value: power.range }
-          ],
+          badges: utilBadges,
           description: power.desc,
+          customEl: buildPowerExtrasEl(),
           actions
         });
       }
@@ -4282,12 +4277,20 @@
         if (!name) return;
         const init = parseInt(gmInitValInput.value, 10) || 10;
         const hp = parseInt(gmInitHpInput.value, 10) || 50;
+        const modIn = document.getElementById("gmInitModInput");
+        const mod = modIn ? parseInt(modIn.value, 10) || 0 : 0;
         state.gmInitiative.push({
           id: `init_${Date.now()}`,
           name,
+          charId: "",
           init,
-          hp
+          mod,
+          hp,
+          isFantastic: false,
+          conditions: [],
+          manualOrder: null
         });
+        state.gmInitiative.forEach((x) => { x.manualOrder = null; });
         gmInitNameInput.value = "";
         renderGmInitiative();
         pushGmStateToCloud();
@@ -4312,6 +4315,7 @@
           state.gmTurnIndex = 0;
           state.gmRound += 1;
         }
+        if (window.GrimorioSfx) window.GrimorioSfx.play("turn");
         renderGmInitiative();
         pushGmStateToCloud();
       });
@@ -4409,6 +4413,112 @@
         } catch (e) {}
       }
 
+      function sanitizeTokenUrl(raw) {
+        const s = String(raw || "").trim();
+        if (!s || /^(data|blob|javascript):/i.test(s) || s.length > 500) return "";
+        if (s.startsWith("./") || /^https:\/\//i.test(s)) return s;
+        return "";
+      }
+
+      function openHeroTokenModal(charId) {
+        if (state.sessionRole !== "gm") return;
+        const def = CHARACTERS[charId];
+        const c = charStates[charId];
+        if (!def || !c) return;
+
+        const wrap = document.createElement("div");
+        wrap.className = "bst-form";
+        wrap.innerHTML = `
+          <label class="map-field">Link da Imagem do Token (https://... ou ./tokens/...)
+            <input type="text" id="heroTokenUrlInput" class="init-input" maxlength="500" placeholder="https://... ou ./tokens/${charId}.png (vazio = retrato padrão)" value="${escapeHtml(c.tokenUrl || "")}" />
+          </label>
+          <div class="token-preview-wrap">
+            <div class="token-preview-square" id="heroTokenPreview"></div>
+            <div class="map-muted" id="heroTokenHint">Pré-visualização em formato quadrado (como aparece no Grid de Batalha).</div>
+          </div>
+        `;
+
+        const inp = wrap.querySelector("#heroTokenUrlInput");
+        const prev = wrap.querySelector("#heroTokenPreview");
+        const hint = wrap.querySelector("#heroTokenHint");
+
+        function updatePreview() {
+          const raw = (inp.value || "").trim();
+          if (!raw) {
+            const fallback = resolvedAssets.portraits[charId];
+            prev.innerHTML = fallback
+              ? `<img src="${escapeHtml(fallback)}" alt="" />`
+              : `<span>${escapeHtml(def.firstName.slice(0, 2))}</span>`;
+            hint.textContent = "Sem link customizado — usará o retrato padrão da ficha no Grid.";
+            return;
+          }
+          if (/^(data|blob|javascript):/i.test(raw)) {
+            prev.innerHTML = `<span>⚠</span>`;
+            hint.textContent = "Base64 não é permitido (protege cota grátis). Use link https://... ou ./tokens/...";
+            return;
+          }
+          const clean = sanitizeTokenUrl(raw);
+          if (!clean) {
+            prev.innerHTML = `<span>?</span>`;
+            hint.textContent = "Use um link começando com https:// ou caminho ./tokens/...";
+            return;
+          }
+          const img = document.createElement("img");
+          img.src = clean;
+          img.alt = def.fullName;
+          img.onerror = () => {
+            prev.innerHTML = `<span>!</span>`;
+            hint.textContent = "Não foi possível carregar a imagem deste link (verifique se é link direto da imagem).";
+          };
+          img.onload = () => {
+            hint.textContent = "Pré-visualização carregada! Ao salvar, o token no Grid atualiza automaticamente.";
+          };
+          prev.innerHTML = "";
+          prev.appendChild(img);
+        }
+
+        inp.addEventListener("input", updatePreview);
+        updatePreview();
+
+        openModal({
+          iconHtml: ICONS.star,
+          category: "Configuração do Mestre • Token Quadrado",
+          title: `Token: ${def.fullName}`,
+          description: "Defina o link da imagem usada no token deste personagem na Mesa Tática (não altera o retrato da ficha).",
+          customEl: wrap,
+          actions: [
+            {
+              label: "Salvar Token",
+              onClick: () => {
+                const raw = (inp.value || "").trim();
+                if (/^(data|blob|javascript):/i.test(raw)) {
+                  showToast("Base64 não é permitido. Use link https://... ou ./tokens/...");
+                  return;
+                }
+                const clean = raw ? sanitizeTokenUrl(raw) : "";
+                if (raw && !clean) {
+                  showToast("Informe um link começando com https:// ou ./tokens/...");
+                  inp.focus();
+                  return;
+                }
+                c.tokenUrl = clean;
+                syncCharUI(charId, true);
+                closeModal();
+                showToast(clean ? `Token de ${def.fullName} salvo e atualizado no Grid!` : `Token de ${def.fullName} restaurado para o retrato padrão.`);
+              }
+            },
+            {
+              label: "Limpar Link",
+              secondary: true,
+              onClick: () => {
+                inp.value = "";
+                updatePreview();
+              }
+            }
+          ]
+        });
+      }
+
       function escapeHtml(value) {
         return String(value == null ? "" : value)
           .replace(/&/g, "&amp;")
@@ -4419,9 +4529,12 @@
       }
 
       function getCurrentTurnEntry() {
-        const sorted = [...state.gmInitiative].sort((a, b) => (b.init || 0) - (a.init || 0));
+        const sorted =
+          window.GrimorioDice && typeof window.GrimorioDice.getSortedInitiative === "function"
+            ? window.GrimorioDice.getSortedInitiative()
+            : [...state.gmInitiative].sort((a, b) => (b.init || 0) - (a.init || 0));
         if (!sorted.length) return null;
-        return sorted[state.gmTurnIndex % sorted.length] || null;
+        return sorted[((state.gmTurnIndex % sorted.length) + sorted.length) % sorted.length] || null;
       }
 
       window.Grimorio = {
@@ -4442,6 +4555,7 @@
         showView,
         logSessionEvent,
         syncCharUI,
+        refreshActiveSheetModular,
         renderGmInitiative,
         pushGmStateToCloud,
         pushPresenceToCloud,

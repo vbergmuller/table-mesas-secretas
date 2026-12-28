@@ -21,7 +21,9 @@
   }
 
   const esc = G.escapeHtml;
+  const sfx = (name) => window.GrimorioSfx && window.GrimorioSfx.play(name);
   const SVG_NS = "http://www.w3.org/2000/svg";
+  const MAX_HISTORY = 40;
 
   /* ------------------------------------------------------------------------
      1. CONFIGURAÇÃO & ATALHOS LOCAIS (./mural/)
@@ -79,6 +81,9 @@
     spaceHeld: false,
     connectMode: false,
     connectFromId: null,
+    selectedId: null,
+    undoStack: [],
+    redoStack: [],
 
     pointers: new Map(),
     drag: null,
@@ -110,6 +115,8 @@
   const connectBtn = $("boardConnectBtn");
   const createGroupEl = $("boardCreateGroup");
   const panModeBtn = $("boardPanModeBtn");
+  const undoBtn = $("boardUndoBtn");
+  const redoBtn = $("boardRedoBtn");
   const zoomLabelEl = $("boardZoomLabel");
   const gmControlsEl = $("boardGmControls");
   const allowPlayersChk = $("boardAllowPlayersChk");
@@ -285,6 +292,7 @@
     if (B.state.spotlightItemId === id && isGM()) {
       writeBoardState({ spotlightItemId: null, spotlightBoardId: null });
     }
+    if (B.selectedId === id) B.selectedId = null;
     renderBoard();
     if (!cloudOn()) return;
     try {
@@ -347,6 +355,73 @@
     } catch (err) {
       console.error("Mural: erro ao remover quadro:", err);
     }
+  }
+
+  function updateHistoryUI() {
+    if (undoBtn) undoBtn.disabled = B.undoStack.length === 0;
+    if (redoBtn) redoBtn.disabled = B.redoStack.length === 0;
+  }
+
+  function pushHistory(entry) {
+    B.undoStack.push(entry);
+    if (B.undoStack.length > MAX_HISTORY) B.undoStack.shift();
+    B.redoStack.length = 0;
+    updateHistoryUI();
+  }
+
+  function applyHistory(entry, dir) {
+    const isUndo = dir === "undo";
+    const target = isUndo ? entry.before : entry.after;
+    if (!target) {
+      deleteItem(entry.id);
+    } else {
+      const { id, ...data } = target;
+      writeItem(entry.id, data);
+      if (isUndo && !entry.after && Array.isArray(entry.links)) {
+        entry.links.forEach((l) => writeLink(l.id, l));
+      }
+      B.selectedId = entry.id;
+      renderBoard();
+    }
+  }
+
+  function performUndo() {
+    if (!B.undoStack.length) {
+      G.showToast("Nada para desfazer no Mural.");
+      return;
+    }
+    const entry = B.undoStack.pop();
+    B.redoStack.push(entry);
+    applyHistory(entry, "undo");
+    sfx("undo");
+    updateHistoryUI();
+    G.showToast(`Desfeito: ${entry.label}`);
+  }
+
+  function performRedo() {
+    if (!B.redoStack.length) {
+      G.showToast("Nada para refazer no Mural.");
+      return;
+    }
+    const entry = B.redoStack.pop();
+    B.undoStack.push(entry);
+    applyHistory(entry, "redo");
+    sfx("redo");
+    updateHistoryUI();
+    G.showToast(`Refeito: ${entry.label}`);
+  }
+
+  function removeItemWithUndo(id) {
+    const item = B.items[id];
+    if (!item || !canEditItem(item)) return;
+    const before = { ...item };
+    const relatedLinks = Object.values(B.links)
+      .filter((l) => l.fromItemId === id || l.toItemId === id)
+      .map((l) => ({ ...l }));
+    deleteItem(id);
+    pushHistory({ type: "item", id, label: `Excluir ${before.title || "card"}`, before, after: null, links: relatedLinks });
+    sfx("delete");
+    G.showToast(`"${before.title || "Card"}" removido (Ctrl+Z para desfazer).`, performUndo, "Desfazer");
   }
 
   function seedLocalBoards() {
@@ -605,7 +680,7 @@
     panModeBtn.classList.toggle("is-active", B.panMode);
     viewportEl.classList.toggle("is-pan-mode", B.panMode || B.spaceHeld);
     viewportEl.classList.toggle("is-connect-mode", B.connectMode);
-
+    updateHistoryUI();
     updateStatusBar();
   }
 
@@ -635,6 +710,7 @@
       item.hiddenFromPlayers ? "is-hidden" : "",
       item.locked ? "is-locked" : "",
       editable ? "is-movable" : "",
+      B.selectedId === item.id ? "is-selected" : "",
       B.connectFromId === item.id ? "is-connect-origin" : "",
       B.state.spotlightItemId === item.id ? "is-spotlighted" : ""
     ]
@@ -888,9 +964,7 @@
         break;
       case "del":
         if (!canEditItem(item)) return;
-        if (!window.confirm(`Excluir "${item.title || "este card"}" do Mural?`)) return;
-        deleteItem(id);
-        G.showToast("Card excluído.");
+        removeItemWithUndo(id);
         break;
       default:
         break;
@@ -984,6 +1058,7 @@
       spotlightAt: at
     });
     renderSpotlightContent(item, true, by);
+    sfx("spotlight");
     G.logSessionEvent(
       "system",
       `Mestre apresentou "${item.title || "item do Mural"}" para todos`,
@@ -1028,6 +1103,7 @@
     if (!item || !isItemVisible(item)) return;
     B.activeSpotlightAt = sat;
     renderSpotlightContent(item, true, B.state.spotlightBy);
+    sfx("spotlight");
   }
 
   /* ------------------------------------------------------------------------
@@ -1074,6 +1150,7 @@
       const item = B.items[id];
       const cardEl = resHandle.closest(".board-card");
       if (!item || !cardEl || !canEditItem(item)) return;
+      B.selectedId = id;
       const z = nextZIndex();
       cardEl.style.zIndex = String(z);
       cardEl.classList.add("is-dragging");
@@ -1086,6 +1163,7 @@
         el: cardEl,
         moved: false
       };
+      sfx("pick");
       e.preventDefault();
       return;
     }
@@ -1100,6 +1178,12 @@
         e.preventDefault();
         handleConnectClick(id);
         return;
+      }
+
+      if (B.selectedId !== id) {
+        B.selectedId = id;
+        cardsLayer.querySelectorAll(".board-card.is-selected").forEach((c) => c.classList.remove("is-selected"));
+        cardEl.classList.add("is-selected");
       }
 
       // Eleva zIndex visualmente ao clicar no card
@@ -1122,11 +1206,16 @@
         el: cardEl,
         moved: false
       };
+      sfx("pick");
       e.preventDefault();
       return;
     }
 
-    // Fundo do canvas -> Pan livre
+    // Fundo do canvas -> limpa seleção e faz Pan livre
+    if (B.selectedId) {
+      B.selectedId = null;
+      cardsLayer.querySelectorAll(".board-card.is-selected").forEach((c) => c.classList.remove("is-selected"));
+    }
     startPan(e);
     e.preventDefault();
   }
@@ -1202,8 +1291,11 @@
       r.el.classList.remove("is-dragging");
       const nextW = clamp(Math.round(parseFloat(r.el.style.width) || r.origWidth), MIN_CARD_W, MAX_CARD_W);
       if (r.moved && nextW !== r.origWidth) {
+        const before = B.items[r.id] ? { ...B.items[r.id] } : null;
         // ÚNICA escrita do redimensionamento (ao soltar).
         writeItem(r.id, { width: nextW, zIndex: r.zIndex });
+        if (before) pushHistory({ type: "item", id: r.id, label: `Redimensionar ${before.title || "card"}`, before, after: { ...B.items[r.id] } });
+        sfx("drop");
       }
       return;
     }
@@ -1218,8 +1310,11 @@
         const nx = clamp(Math.round(parseFloat(d.el.style.left) || d.origX), 0, CANVAS_W - item.width);
         const ny = clamp(Math.round(parseFloat(d.el.style.top) || d.origY), 0, CANVAS_H - 100);
         if (nx !== d.origX || ny !== d.origY) {
+          const before = { ...item };
           // ÚNICA escrita do arraste (ao soltar).
           writeItem(d.id, { x: nx, y: ny, zIndex: d.zIndex });
+          pushHistory({ type: "item", id: d.id, label: `Mover ${item.title || "card"}`, before, after: { ...B.items[d.id] } });
+          sfx("drop");
         }
       }
     }
@@ -1504,6 +1599,9 @@
   $("boardZoomOutBtn").addEventListener("click", () => zoomCenter(1 / 1.2));
   $("boardZoomFitBtn").addEventListener("click", fitAll);
 
+  if (undoBtn) undoBtn.addEventListener("click", performUndo);
+  if (redoBtn) redoBtn.addEventListener("click", performRedo);
+
   addImageBtn.addEventListener("click", () => openImageModal(null));
   addNoteBtn.addEventListener("click", () => openNoteModal(null));
   connectBtn.addEventListener("click", () => {
@@ -1554,24 +1652,51 @@
   });
 
   document.addEventListener("keydown", (e) => {
-    if (e.code === "Space" && isBoardVisible() && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) {
+    const tag = document.activeElement ? document.activeElement.tagName : "";
+    const inInput = /^(INPUT|TEXTAREA|SELECT)$/.test(tag);
+
+    if (e.code === "Space" && isBoardVisible() && !inInput) {
       if (!B.spaceHeld) {
         B.spaceHeld = true;
         viewportEl.classList.add("is-pan-mode");
       }
       e.preventDefault();
+      return;
     }
     if (e.key === "Escape") {
       if (!spotlightBackdrop.classList.contains("view-hidden")) {
         closeLightboxLocally();
         return;
       }
-      if (isBoardVisible() && B.connectMode) {
-        B.connectMode = false;
-        B.connectFromId = null;
-        renderToolbar();
+      if (isBoardVisible()) {
+        if (B.connectMode) {
+          B.connectMode = false;
+          B.connectFromId = null;
+          renderToolbar();
+        }
+        B.selectedId = null;
         renderBoard();
       }
+      return;
+    }
+    if (!isBoardVisible() || inInput) return;
+
+    if ((e.ctrlKey || e.metaKey) && !e.altKey) {
+      const k = e.key.toLowerCase();
+      if (k === "z" && !e.shiftKey) {
+        e.preventDefault();
+        performUndo();
+        return;
+      }
+      if (k === "y" || (k === "z" && e.shiftKey)) {
+        e.preventDefault();
+        performRedo();
+        return;
+      }
+    }
+    if ((e.key === "Delete" || e.key === "Backspace") && B.selectedId) {
+      e.preventDefault();
+      removeItemWithUndo(B.selectedId);
     }
   });
 

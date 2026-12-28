@@ -1,12 +1,15 @@
 /* ==========================================================================
-   MESA TÁTICA — GRID DE BATALHA COM TOKENS, MAPAS, MOLDES, PING E NÉVOA
+   MESA TÁTICA — GRID DE BATALHA ESTILO OWLBEAR RODEO
    --------------------------------------------------------------------------
-   • Depende de window.Grimorio (exposto por ./js/core.js).
+   • Depende de window.Grimorio (./js/core.js) e usa window.GrimorioSfx.
    • Firestore (Spark): mesas/mesa-principal/battle_maps/current
                         mesas/mesa-principal/map_tokens/{tokenId}
-   • REGRA DE ECONOMIA: arrastar um token é 100% local; a gravação no
-     Firestore acontece UMA ÚNICA VEZ no pointerup (ao soltar o token).
-     O mesmo vale para o pincel de Névoa de Guerra.
+   • Moldes de área (Explosão / Cone) são objetos interativos (kind:"template")
+     que podem ser movidos, girados, redimensionados, duplicados e deletados.
+   • Tecla Delete/Backspace, Ctrl+Z / Ctrl+Y (Undo/Redo), Ctrl+D (Duplicar),
+     Ghost Snap com distância em espaços, barra flutuante contextual e atalhos.
+   • REGRA DE ECONOMIA: arrastar/ajustar/pintar é 100% local; gravação no
+     Firestore acontece UMA ÚNICA VEZ no pointerup.
    ========================================================================== */
 (function () {
   "use strict";
@@ -17,17 +20,20 @@
     return;
   }
 
+  const sfx = (name) => window.GrimorioSfx && window.GrimorioSfx.play(name);
+  const esc = G.escapeHtml;
+  const SVG_NS = "http://www.w3.org/2000/svg";
+
   /* ------------------------------------------------------------------------
      1. CONFIGURAÇÃO
      ------------------------------------------------------------------------ */
-  const CELL = 48; // pixels por espaço no tabuleiro (antes do zoom)
+  const CELL = 48;
   const MIN_ZOOM = 0.25;
   const MAX_ZOOM = 3;
   const PING_THROTTLE_MS = 900;
   const PING_MAX_AGE_MS = 15000;
+  const MAX_HISTORY = 40;
 
-  // Coloque as imagens na pasta ./mapas/ com estes nomes (ou informe outro caminho no painel do Mestre).
-  // Se a imagem não existir, a mesa usa automaticamente o Grid Tático Procedural Esmeralda.
   const AVAILABLE_MAPS = [
     { id: "procedural", name: "Grid Tático Procedural Esmeralda", imageUrl: "", cols: 20, rows: 14 },
     { id: "cidade", name: "Ruas de Nova York", imageUrl: "./mapas/cidade.jpg", cols: 24, rows: 16 },
@@ -42,19 +48,22 @@
     imageUrl: "",
     cols: 20,
     rows: 14,
-    scaleNote: "1 espaço ≈ 2 m",
+    scaleNote: "1 espaço = 1,5 m (5 pés)",
     fogEnabled: false,
     fogHidden: [],
-    ping: null
+    ping: null,
+    activeSceneId: "",
+    activeSceneName: "",
+    tokenShape: "square" // "square" | "circle"
   };
 
   const TOOL_LABELS = {
-    move: "Mover / Selecionar",
-    ruler: "Régua de Distância",
-    circle: "Molde: Explosão",
-    cone: "Molde: Cone",
-    ping: "Ping",
-    fog: "Névoa de Guerra"
+    move: "Mover (V)",
+    ruler: "Régua (R)",
+    circle: "Criar Explosão (C)",
+    cone: "Criar Cone (K)",
+    ping: "Ping (P)",
+    fog: "Névoa (F)"
   };
 
   /* ------------------------------------------------------------------------
@@ -70,15 +79,25 @@
     panX: 0,
     panY: 0,
     fitted: false,
+    sideCollapsed: false,
+    sideTab: "control", // "control" | "scenes" | "library"
     selectedId: null,
+    spaceHeld: false,
+
     pointers: new Map(),
     drag: null,
+    tplAdjust: null,
+    tplDraft: null,
     pan: null,
     pinch: null,
     pendingSelect: null,
     fogPaint: null,
     ruler: null,
-    template: null,
+    powerOverlay: null,
+
+    undoStack: [],
+    redoStack: [],
+
     lastPingSentAt: 0,
     lastPingShownAt: 0,
     listenersAttached: false,
@@ -94,10 +113,12 @@
   const mapStage = $("mapStage");
   if (!mapStage) return;
 
+  const mapBody = mapStage.querySelector(".map-body");
   const viewport = $("mapViewport");
+  const quickBar = $("mapQuickBar");
   const board = $("mapBoard");
   const bgEl = $("mapBg");
-  const gridEl = $("mapGridLines");
+  const templatesSvg = $("mapTemplatesSvg");
   const turnGlow = $("mapTurnGlow");
   const tokenLayer = $("mapTokenLayer");
   const fogSvg = $("mapFogSvg");
@@ -112,14 +133,17 @@
   const radiusInput = $("mapTemplateRadius");
   const openGmBtn = $("mapOpenGmBtn");
   const openSheetBtn = $("mapOpenSheetBtn");
+  const undoBtn = $("mapUndoBtn");
+  const redoBtn = $("mapRedoBtn");
+  const toggleSideBtn = $("mapToggleSideBtn");
 
-  const SVG_NS = "http://www.w3.org/2000/svg";
+  const powerLayer = document.createElementNS(SVG_NS, "g");
   const toolLayer = document.createElementNS(SVG_NS, "g");
   const pingLayer = document.createElementNS(SVG_NS, "g");
+  overlaySvg.appendChild(powerLayer);
   overlaySvg.appendChild(toolLayer);
   overlaySvg.appendChild(pingLayer);
-
-  const esc = G.escapeHtml;
+  const powerBannerEl = $("mapPowerBanner");
 
   /* ------------------------------------------------------------------------
      4. UTILITÁRIOS
@@ -136,9 +160,7 @@
 
   function sanitizeAssetPath(p) {
     const s = String(p || "").trim();
-    if (!s) return "";
-    if (/^(data|javascript|blob):/i.test(s)) return ""; // nunca base64/blobs
-    if (s.length > 240) return "";
+    if (!s || /^(data|javascript|blob):/i.test(s) || s.length > 500) return "";
     return s;
   }
 
@@ -180,8 +202,7 @@
       .replace(/#\d+/g, "")
       .split(/\s+/)
       .filter(Boolean);
-    const letters = words.slice(0, 2).map((w) => w[0]).join("");
-    return (letters || "?").toUpperCase();
+    return (words.slice(0, 2).map((w) => w[0]).join("") || "?").toUpperCase();
   }
 
   function tokenNumberSuffix(label) {
@@ -193,8 +214,15 @@
     return Math.max(Math.abs(bx - ax), Math.abs(by - ay));
   }
 
+  function svgEl(tag, attrs, text) {
+    const el = document.createElementNS(SVG_NS, tag);
+    Object.entries(attrs).forEach(([k, v]) => el.setAttribute(k, v));
+    if (text != null) el.textContent = text;
+    return el;
+  }
+
   /* ------------------------------------------------------------------------
-     5. NORMALIZAÇÃO DE DADOS VINDOS DO FIRESTORE
+     5. NORMALIZAÇÃO
      ------------------------------------------------------------------------ */
   function normalizeMap(d) {
     const cols = clampInt(d.cols, 5, 60, DEFAULT_MAP.cols);
@@ -211,18 +239,22 @@
       scaleNote: typeof d.scaleNote === "string" ? d.scaleNote.slice(0, 40) : DEFAULT_MAP.scaleNote,
       fogEnabled: Boolean(d.fogEnabled),
       fogHidden,
-      ping: d.ping && typeof d.ping === "object" ? d.ping : null
+      ping: d.ping && typeof d.ping === "object" ? d.ping : null,
+      activeSceneId: typeof d.activeSceneId === "string" ? d.activeSceneId.slice(0, 60) : "",
+      activeSceneName: typeof d.activeSceneName === "string" ? d.activeSceneName.slice(0, 60) : "",
+      tokenShape: d.tokenShape === "circle" ? "circle" : "square"
     };
   }
 
   function normalizeToken(id, d) {
-    const size = [1, 2, 3].includes(Number(d.size)) ? Number(d.size) : 1;
+    const kind = d.kind === "player" ? "player" : d.kind === "template" ? "template" : "npc";
+    const size = kind === "template" ? 1 : [1, 2, 3].includes(Number(d.size)) ? Number(d.size) : 1;
     const hpMax = Math.max(1, num(d.hpMax, 1));
     const focusMax = Math.max(1, num(d.focusMax, 1));
     return {
       id,
-      label: String(d.label || "Token").slice(0, 40),
-      kind: d.kind === "player" ? "player" : "npc",
+      label: String(d.label || (kind === "template" ? "Molde de Área" : "Token")).slice(0, 44),
+      kind,
       refId: String(d.refId || ""),
       npcType: String(d.npcType || ""),
       rank: clampInt(d.rank, 1, 6, 1),
@@ -239,6 +271,10 @@
       conditions: Array.isArray(d.conditions) ? d.conditions.filter((c) => typeof c === "string") : [],
       imageUrl: sanitizeAssetPath(d.imageUrl),
       initId: String(d.initId || ""),
+      shape: d.shape === "cone" ? "cone" : "circle",
+      radius: clampInt(d.radius, 1, 40, 6),
+      angle: ((Math.round(num(d.angle, 0)) % 360) + 360) % 360,
+      createdBy: String(d.createdBy || "").slice(0, 32),
       updatedAt: num(d.updatedAt, 0)
     };
   }
@@ -248,21 +284,25 @@
   }
 
   /* ------------------------------------------------------------------------
-     6. VITAIS & CONDIÇÕES DOS TOKENS
+     6. VITAIS, PERMISSÕES E GEOMETRIA DE MOLDES
      ------------------------------------------------------------------------ */
   function getTokenVitals(t) {
     if (t.kind === "player" && G.charStates[t.refId]) {
       const c = G.charStates[t.refId];
       const def = G.CHARACTERS[t.refId] || {};
       const dr = def.damageReduction || {};
+      const derived =
+        window.GrimorioCompendium && typeof window.GrimorioCompendium.computeDerivedBonuses === "function"
+          ? window.GrimorioCompendium.computeDerivedBonuses(t.refId)
+          : null;
       return {
         hp: c.saude,
         hpMax: c.saudeMax,
         focus: c.focus,
         focusMax: c.focusMax,
         concentrating: Boolean(c.concentrating),
-        drHealth: num(dr.health, 0),
-        drFocus: num(dr.focus, 0)
+        drHealth: derived ? derived.drHealth : num(dr.health, 0),
+        drFocus: derived ? derived.drFocus : num(dr.focus, 0)
       };
     }
     return {
@@ -293,13 +333,17 @@
     return "Ileso";
   }
 
-  /* ------------------------------------------------------------------------
-     7. PERMISSÕES
-     ------------------------------------------------------------------------ */
   function canMoveToken(t) {
     if (!t) return false;
     if (isGM()) return true;
+    if (t.kind === "template") return !t.hiddenFromPlayers;
     return t.kind === "player" && t.refId === myCharId();
+  }
+
+  function canDeleteToken(t) {
+    if (!t) return false;
+    if (isGM()) return true;
+    return t.kind === "template" && !t.hiddenFromPlayers;
   }
 
   function tokenCells(t) {
@@ -316,11 +360,112 @@
   }
 
   function isTokenVisible(t) {
+    if (!t) return false;
     if (isGM()) return true;
     if (t.kind === "player" && t.refId === myCharId()) return true;
     if (t.hiddenFromPlayers) return false;
-    if (isTokenFogged(t)) return false;
+    if (t.kind !== "template" && isTokenFogged(t)) return false;
     return true;
+  }
+
+  function getTemplateCells(shape, cx, cy, radius, angleDeg) {
+    const cells = new Set();
+    const R = clampInt(radius, 1, 40, 6);
+    if (shape === "circle") {
+      for (let x = Math.max(0, cx - R); x <= Math.min(M.map.cols - 1, cx + R); x++) {
+        for (let y = Math.max(0, cy - R); y <= Math.min(M.map.rows - 1, cy + R); y++) {
+          if (Math.hypot(x - cx, y - cy) <= R + 0.35) cells.add(cellKey(x, y));
+        }
+      }
+    } else {
+      const angle = (num(angleDeg, 0) * Math.PI) / 180;
+      const half = Math.PI / 4;
+      for (let x = Math.max(0, cx - R); x <= Math.min(M.map.cols - 1, cx + R); x++) {
+        for (let y = Math.max(0, cy - R); y <= Math.min(M.map.rows - 1, cy + R); y++) {
+          if (x === cx && y === cy) continue;
+          const d = Math.hypot(x - cx, y - cy);
+          if (d > R + 0.35) continue;
+          let diff = Math.atan2(y - cy, x - cx) - angle;
+          diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+          if (Math.abs(diff) <= half + 0.06) cells.add(cellKey(x, y));
+        }
+      }
+    }
+    return cells;
+  }
+
+  function countTargetsInCells(cellSet) {
+    return Object.values(M.tokens).filter(
+      (t) => t.kind !== "template" && isTokenVisible(t) && tokenCells(t).some(([x, y]) => cellSet.has(cellKey(x, y)))
+    ).length;
+  }
+
+  /* ------------------------------------------------------------------------
+     7. HISTÓRICO UNDO / REDO (CTRL+Z / CTRL+Y)
+     ------------------------------------------------------------------------ */
+  function updateHistoryUI() {
+    if (undoBtn) undoBtn.disabled = M.undoStack.length === 0;
+    if (redoBtn) redoBtn.disabled = M.redoStack.length === 0;
+  }
+
+  function pushHistory(entry) {
+    M.undoStack.push(entry);
+    if (M.undoStack.length > MAX_HISTORY) M.undoStack.shift();
+    M.redoStack.length = 0;
+    updateHistoryUI();
+  }
+
+  function applyHistoryEntry(entry, direction) {
+    const isUndo = direction === "undo";
+    if (entry.type === "token") {
+      const target = isUndo ? entry.before : entry.after;
+      if (!target) {
+        if (entry.initSnapshot) removeInitiative(entry.initSnapshot.id);
+        deleteToken(entry.id);
+      } else {
+        const { id, ...data } = target;
+        writeToken(entry.id, data);
+        if (isUndo && !entry.after && entry.initSnapshot) {
+          if (!G.state.gmInitiative.some((i) => i.id === entry.initSnapshot.id)) {
+            G.state.gmInitiative.push({ ...entry.initSnapshot });
+            G.renderGmInitiative();
+            G.pushGmStateToCloud();
+          }
+        }
+        M.selectedId = entry.id;
+      }
+    } else if (entry.type === "fog") {
+      const hidden = isUndo ? entry.before : entry.after;
+      writeMap({ fogHidden: [...hidden] });
+    }
+    renderAll();
+    renderSide();
+  }
+
+  function performUndo() {
+    if (!M.undoStack.length) {
+      G.showToast("Nada para desfazer.");
+      return;
+    }
+    const entry = M.undoStack.pop();
+    M.redoStack.push(entry);
+    applyHistoryEntry(entry, "undo");
+    sfx("undo");
+    updateHistoryUI();
+    G.showToast(`Desfeito: ${entry.label}`);
+  }
+
+  function performRedo() {
+    if (!M.redoStack.length) {
+      G.showToast("Nada para refazer.");
+      return;
+    }
+    const entry = M.redoStack.pop();
+    M.undoStack.push(entry);
+    applyHistoryEntry(entry, "redo");
+    sfx("redo");
+    updateHistoryUI();
+    G.showToast(`Refeito: ${entry.label}`);
   }
 
   /* ------------------------------------------------------------------------
@@ -375,6 +520,65 @@
     }
   }
 
+  function removeTokenWithUndo(id) {
+    const t = M.tokens[id];
+    if (!t || !canDeleteToken(t)) {
+      G.showToast("Você não tem permissão para remover este item.");
+      return;
+    }
+    const snapshot = { ...t };
+    const initSnapshot = t.kind === "npc" && t.initId
+      ? G.state.gmInitiative.find((i) => i.id === t.initId) || null
+      : null;
+
+    if (initSnapshot) removeInitiative(initSnapshot.id);
+    deleteToken(id);
+    pushHistory({
+      type: "token",
+      id,
+      label: `Remover ${snapshot.label}`,
+      before: snapshot,
+      after: null,
+      initSnapshot: initSnapshot ? { ...initSnapshot } : null
+    });
+    sfx("delete");
+    G.showToast(`"${snapshot.label}" removido (Ctrl+Z para desfazer).`, performUndo, "Desfazer");
+  }
+
+  function duplicateToken(id) {
+    const t = M.tokens[id];
+    if (!t) return;
+    if (t.kind === "player") {
+      G.showToast("Heróis são únicos no mapa.");
+      return;
+    }
+    if (!canDeleteToken(t)) return;
+    const newId = `${t.kind === "template" ? "tpl" : "npc"}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`;
+    const nx = Math.min(M.map.cols - t.size, t.x + 1);
+    const ny = Math.min(M.map.rows - t.size, t.y + 1);
+    const copyData = {
+      ...t,
+      x: nx,
+      y: ny,
+      initId: "",
+      label: t.kind === "template" ? `${t.label}` : `${t.label.replace(/\s*#\d+$/, "")} #${nextTokenNumber(t.refId, t.label)}`
+    };
+    delete copyData.id;
+    writeToken(newId, copyData);
+    M.selectedId = newId;
+    pushHistory({
+      type: "token",
+      id: newId,
+      label: `Duplicar ${t.label}`,
+      before: null,
+      after: { ...M.tokens[newId] }
+    });
+    sfx(t.kind === "template" ? "template" : "drop");
+    renderAll();
+    renderSide();
+    G.showToast(`"${M.tokens[newId].label}" duplicado.`);
+  }
+
   /* ------------------------------------------------------------------------
      9. LISTENERS EM TEMPO REAL
      ------------------------------------------------------------------------ */
@@ -389,7 +593,7 @@
         if (!snap.exists()) return;
         const data = snap.data();
         const next = normalizeMap(data);
-        if (M.fogPaint) next.fogHidden = M.map.fogHidden; // não atropela o pincel em uso
+        if (M.fogPaint) next.fogHidden = M.map.fogHidden;
         const sizeChanged = next.cols !== M.map.cols || next.rows !== M.map.rows;
         M.map = next;
         rebuildFogSet();
@@ -419,7 +623,7 @@
   }
 
   /* ------------------------------------------------------------------------
-     10. IMAGENS (MAPAS E TOKENS) COM FALLBACK VETORIAL
+     10. IMAGENS COM FALLBACK
      ------------------------------------------------------------------------ */
   function imageReady(url) {
     if (!url) return false;
@@ -460,7 +664,7 @@
     const vw = viewport.clientWidth;
     const vh = viewport.clientHeight;
     if (!vw || !vh) return;
-    const pad = 24;
+    const pad = 28;
     const z = Math.min((vw - pad) / boardW(), (vh - pad) / boardH());
     M.zoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, z));
     M.panX = (vw - boardW() * M.zoom) / 2;
@@ -483,7 +687,6 @@
     zoomAt(M.zoom * factor, viewport.clientWidth / 2, viewport.clientHeight / 2);
   }
 
-  // Fator entre pixels da tela e pixels CSS do viewport (o palco 16:9 é escalado via transform)
   function stageFactor() {
     const rect = viewport.getBoundingClientRect();
     return rect.width > 0 ? viewport.offsetWidth / rect.width : 1;
@@ -518,12 +721,13 @@
   }
 
   /* ------------------------------------------------------------------------
-     12. RENDERIZAÇÃO
+     12. RENDERIZAÇÃO (TABULEIRO, MOLDES, TOKENS, NÉVOA, OVERLAY, QUICK BAR)
      ------------------------------------------------------------------------ */
   function renderBoardFrame() {
     board.style.width = `${boardW()}px`;
     board.style.height = `${boardH()}px`;
     board.style.setProperty("--cell", `${CELL}px`);
+    board.classList.toggle("tokens-square", M.map.tokenShape !== "circle");
 
     const url = M.map.imageUrl;
     const ok = url ? imageReady(url) : false;
@@ -536,26 +740,104 @@
     }
 
     const failed = url && M.imageStatus[url] === "fail";
+    const scenePrefix = M.map.activeSceneName ? `Cena: ${M.map.activeSceneName} • ` : "";
     statusLine.textContent =
-      `${M.map.name} • ${M.map.cols} × ${M.map.rows}` +
-      (M.map.scaleNote ? ` • ${M.map.scaleNote}` : "") +
-      (failed ? " • imagem não encontrada (grid procedural)" : "") +
+      `${scenePrefix}${M.map.name} • ${M.map.cols} × ${M.map.rows}` +
+      (failed ? " • grid procedural" : "") +
       (M.map.fogEnabled ? " • névoa ativa" : "") +
-      ` • ${TOOL_LABELS[M.tool] || ""}`;
+      ` • ${TOOL_LABELS[M.tool] || ""} • Del remove • Ctrl+Z desfaz`;
 
-    fogSvg.setAttribute("viewBox", `0 0 ${boardW()} ${boardH()}`);
-    overlaySvg.setAttribute("viewBox", `0 0 ${boardW()} ${boardH()}`);
-    fogSvg.setAttribute("width", boardW());
-    fogSvg.setAttribute("height", boardH());
-    overlaySvg.setAttribute("width", boardW());
-    overlaySvg.setAttribute("height", boardH());
+    [templatesSvg, fogSvg, overlaySvg].forEach((svg) => {
+      if (!svg) return;
+      svg.setAttribute("viewBox", `0 0 ${boardW()} ${boardH()}`);
+      svg.setAttribute("width", boardW());
+      svg.setAttribute("height", boardH());
+    });
+  }
+
+  function drawTemplateGeometry(container, { shape, cx, cy, radius, angle, isSelected, isHidden, isDraft, label }) {
+    const R = clampInt(radius, 1, 40, 6);
+    const cells = getTemplateCells(shape, cx, cy, R, angle);
+    const g = document.createElementNS(SVG_NS, "g");
+    g.setAttribute(
+      "class",
+      [
+        "tpl-shape-group",
+        isSelected ? "is-selected" : "",
+        isHidden ? "is-hidden" : "",
+        isDraft ? "is-draft" : ""
+      ]
+        .filter(Boolean)
+        .join(" ")
+    );
+
+    cells.forEach((k) => {
+      const [x, y] = k.split(",").map(Number);
+      g.appendChild(svgEl("rect", { x: x * CELL + 1, y: y * CELL + 1, width: CELL - 2, height: CELL - 2, rx: 3, class: "ov-area-cell" }));
+    });
+
+    const px = (cx + 0.5) * CELL;
+    const py = (cy + 0.5) * CELL;
+    const rr = (R + 0.5) * CELL;
+
+    if (shape === "circle") {
+      g.appendChild(svgEl("circle", { cx: px, cy: py, r: rr, class: "ov-area-shape" }));
+    } else {
+      const rad = (num(angle, 0) * Math.PI) / 180;
+      const half = Math.PI / 4;
+      const a1 = rad - half;
+      const a2 = rad + half;
+      const d = `M ${px} ${py} L ${px + rr * Math.cos(a1)} ${py + rr * Math.sin(a1)} A ${rr} ${rr} 0 0 1 ${px + rr * Math.cos(a2)} ${py + rr * Math.sin(a2)} Z`;
+      g.appendChild(svgEl("path", { d, class: "ov-area-shape" }));
+    }
+
+    if (isDraft) {
+      const n = countTargetsInCells(cells);
+      const txt = `${label || (shape === "circle" ? "Explosão" : "Cone")} • ${R} esp. • ${n} ${n === 1 ? "alvo" : "alvos"}`;
+      const w = Math.max(88, txt.length * 7 + 18);
+      g.appendChild(svgEl("rect", { x: px - w / 2, y: py - 34, width: w, height: 22, rx: 6, class: "ov-label-bg" }));
+      g.appendChild(svgEl("text", { x: px, y: py - 19, class: "ov-label" }, txt));
+    }
+
+    container.appendChild(g);
+  }
+
+  function renderTemplatesLayer() {
+    if (!templatesSvg) return;
+    templatesSvg.innerHTML = "";
+    Object.values(M.tokens)
+      .filter((t) => t.kind === "template" && isTokenVisible(t))
+      .forEach((t) => {
+        let cx = t.x;
+        let cy = t.y;
+        let radius = t.radius;
+        let angle = t.angle;
+        if (M.drag && M.drag.id === t.id && M.drag.moved) {
+          cx = M.drag.previewX;
+          cy = M.drag.previewY;
+        }
+        if (M.tplAdjust && M.tplAdjust.id === t.id) {
+          radius = M.tplAdjust.radius;
+          angle = M.tplAdjust.angle;
+        }
+        drawTemplateGeometry(templatesSvg, {
+          shape: t.shape,
+          cx,
+          cy,
+          radius,
+          angle,
+          isSelected: M.selectedId === t.id,
+          isHidden: t.hiddenFromPlayers,
+          isDraft: false
+        });
+      });
   }
 
   function getTurnTokenId() {
     const entry = G.getCurrentTurnEntry();
     if (!entry) return null;
     const entryName = normalizeName(entry.name);
-    const list = Object.values(M.tokens);
+    const list = Object.values(M.tokens).filter((t) => t.kind !== "template");
     const byInit = list.find((t) => t.initId && t.initId === entry.id);
     if (byInit) return byInit.id;
     const byName = list.find((t) => normalizeName(t.label) === entryName);
@@ -567,8 +849,29 @@
   }
 
   function buildTokenInner(t, v, conds) {
+    if (t.kind === "template") {
+      const cells = getTemplateCells(t.shape, t.x, t.y, t.radius, t.angle);
+      const count = countTargetsInCells(cells);
+      const icon = t.shape === "cone" ? "◤" : "◎";
+      const badges = [];
+      if (t.hiddenFromPlayers && isGM()) badges.push(`<span class="tk-badge is-hidden">OCULTO</span>`);
+      badges.push(`<span class="tk-badge">${t.radius} esp. • ${count} ${count === 1 ? "alvo" : "alvos"}</span>`);
+      return `
+        <div class="map-token-badges">${badges.join("")}</div>
+        <div class="map-token-disc is-template-disc" title="Arraste para mover • Delete para remover">
+          <span class="map-tpl-ico" style="${t.shape === "cone" ? `transform: rotate(${t.angle}deg)` : ""}">${icon}</span>
+        </div>
+        <div class="map-token-name">${esc(t.label)}</div>
+      `;
+    }
+
     let imgHtml = "";
-    const custom = t.imageUrl && imageReady(t.imageUrl) ? t.imageUrl : "";
+    const heroSavedUrl =
+      t.kind === "player" && G.charStates[t.refId] && G.charStates[t.refId].tokenUrl
+        ? G.charStates[t.refId].tokenUrl
+        : "";
+    const effectiveCustomUrl = heroSavedUrl || t.imageUrl || "";
+    const custom = effectiveCustomUrl && imageReady(effectiveCustomUrl) ? effectiveCustomUrl : "";
     const heroPortrait = t.kind === "player" ? G.resolvedAssets.portraits[t.refId] : "";
     if (custom) {
       imgHtml = `<img src="${esc(custom)}" alt="" draggable="false" />`;
@@ -600,7 +903,7 @@
     const mine = myCharId();
 
     Object.values(M.tokens)
-      .sort((a, b) => b.size - a.size)
+      .sort((a, b) => (a.kind === "template" ? -1 : b.kind === "template" ? 1 : b.size - a.size))
       .forEach((t) => {
         if (!isTokenVisible(t)) return;
         seen.add(t.id);
@@ -611,7 +914,7 @@
           tokenLayer.appendChild(el);
         }
         const v = getTokenVitals(t);
-        const conds = computeConditions(v);
+        const conds = t.kind === "template" ? [] : computeConditions(v);
         const isDragging = M.drag && M.drag.id === t.id;
 
         el.className = [
@@ -623,7 +926,7 @@
           M.selectedId === t.id ? "is-selected" : "",
           t.kind === "player" && t.refId === mine ? "is-mine" : "",
           canMoveToken(t) ? "is-movable" : "",
-          v.hp <= 0 ? "is-down" : "",
+          t.kind !== "template" && v.hp <= 0 ? "is-down" : "",
           isDragging ? "is-dragging" : ""
         ]
           .filter(Boolean)
@@ -646,7 +949,29 @@
       if (!seen.has(el.dataset.tokenId)) el.remove();
     });
 
-    // Destaque da célula do turno atual
+    // Alça de redimensionamento / rotação para Molde de Área selecionado
+    tokenLayer.querySelectorAll(".map-tpl-handle").forEach((h) => h.remove());
+    const sel = M.selectedId ? M.tokens[M.selectedId] : null;
+    if (sel && sel.kind === "template" && canMoveToken(sel)) {
+      const r = M.tplAdjust && M.tplAdjust.id === sel.id ? M.tplAdjust.radius : sel.radius;
+      const angDeg = M.tplAdjust && M.tplAdjust.id === sel.id ? M.tplAdjust.angle : sel.angle;
+      const rad = ((sel.shape === "cone" ? angDeg : 0) * Math.PI) / 180;
+      const cx = M.drag && M.drag.id === sel.id && M.drag.moved ? M.drag.previewX : sel.x;
+      const cy = M.drag && M.drag.id === sel.id && M.drag.moved ? M.drag.previewY : sel.y;
+      const distPx = (r + 0.5) * CELL;
+      const hx = (cx + 0.5) * CELL + Math.cos(rad) * distPx;
+      const hy = (cy + 0.5) * CELL + Math.sin(rad) * distPx;
+      const handle = document.createElement("button");
+      handle.type = "button";
+      handle.className = "map-tpl-handle";
+      handle.dataset.tplHandle = sel.id;
+      handle.style.left = `${hx}px`;
+      handle.style.top = `${hy}px`;
+      handle.title = sel.shape === "cone" ? "Arraste para girar e ajustar o alcance do cone" : "Arraste para ajustar o raio da explosão";
+      handle.textContent = sel.shape === "cone" ? "↻" : "↔";
+      tokenLayer.appendChild(handle);
+    }
+
     const turnTok = turnId ? M.tokens[turnId] : null;
     if (turnTok && isTokenVisible(turnTok)) {
       turnGlow.classList.remove("view-hidden");
@@ -679,27 +1004,43 @@
     fogSvg.appendChild(frag);
   }
 
-  function svgEl(tag, attrs, text) {
-    const el = document.createElementNS(SVG_NS, tag);
-    Object.entries(attrs).forEach(([k, v]) => el.setAttribute(k, v));
-    if (text != null) el.textContent = text;
-    return el;
-  }
-
-  function tokensInCells(cellSet) {
-    return Object.values(M.tokens).filter(
-      (t) => isTokenVisible(t) && tokenCells(t).some(([x, y]) => cellSet.has(cellKey(x, y)))
-    );
-  }
-
   function drawLabel(x, y, text) {
-    const w = Math.max(60, text.length * 7.4 + 18);
-    toolLayer.appendChild(svgEl("rect", { x: x - w / 2, y: y - 13, width: w, height: 24, rx: 5, class: "ov-label-bg" }));
+    const w = Math.max(66, text.length * 7.2 + 18);
+    toolLayer.appendChild(svgEl("rect", { x: x - w / 2, y: y - 13, width: w, height: 24, rx: 6, class: "ov-label-bg" }));
     toolLayer.appendChild(svgEl("text", { x, y: y + 4, class: "ov-label" }, text));
   }
 
   function renderOverlay() {
     toolLayer.innerHTML = "";
+
+    // Ghost Snap + Medidor de movimento durante o arraste (estilo Owlbear!)
+    if (M.drag && M.drag.moved) {
+      const t = M.tokens[M.drag.id];
+      if (t) {
+        const nx = M.drag.previewX;
+        const ny = M.drag.previewY;
+        toolLayer.appendChild(
+          svgEl("rect", {
+            x: nx * CELL + 2,
+            y: ny * CELL + 2,
+            width: t.size * CELL - 4,
+            height: t.size * CELL - 4,
+            rx: 8,
+            class: "ov-ghost-snap"
+          })
+        );
+        const dist = chebyshev(M.drag.origX, M.drag.origY, nx, ny);
+        if (dist > 0) {
+          const x1 = (M.drag.origX + t.size / 2) * CELL;
+          const y1 = (M.drag.origY + t.size / 2) * CELL;
+          const x2 = (nx + t.size / 2) * CELL;
+          const y2 = (ny + t.size / 2) * CELL;
+          toolLayer.appendChild(svgEl("line", { x1, y1, x2, y2, class: "ov-ruler" }));
+          toolLayer.appendChild(svgEl("circle", { cx: x1, cy: y1, r: 4.5, class: "ov-dot" }));
+          drawLabel((x1 + x2) / 2, (y1 + y2) / 2 - 16, `${dist} ${dist === 1 ? "espaço" : "espaços"}`);
+        }
+      }
+    }
 
     if (M.ruler) {
       const { ax, ay, bx, by } = M.ruler;
@@ -708,88 +1049,320 @@
       const x2 = (bx + 0.5) * CELL;
       const y2 = (by + 0.5) * CELL;
       const dist = chebyshev(ax, ay, bx, by);
-      toolLayer.appendChild(svgEl("rect", { x: bx * CELL, y: by * CELL, width: CELL, height: CELL, class: "ov-cell-target" }));
+      toolLayer.appendChild(svgEl("rect", { x: bx * CELL, y: by * CELL, width: CELL, height: CELL, rx: 4, class: "ov-cell-target" }));
       toolLayer.appendChild(svgEl("line", { x1, y1, x2, y2, class: "ov-ruler" }));
-      toolLayer.appendChild(svgEl("circle", { cx: x1, cy: y1, r: 6, class: "ov-dot" }));
-      toolLayer.appendChild(svgEl("circle", { cx: x2, cy: y2, r: 6, class: "ov-dot" }));
+      toolLayer.appendChild(svgEl("circle", { cx: x1, cy: y1, r: 5.5, class: "ov-dot" }));
+      toolLayer.appendChild(svgEl("circle", { cx: x2, cy: y2, r: 5.5, class: "ov-dot" }));
       drawLabel((x1 + x2) / 2, (y1 + y2) / 2 - 16, `${dist} ${dist === 1 ? "espaço" : "espaços"}`);
     }
 
-    if (M.template) {
-      const R = clampInt(radiusInput.value, 1, 60, 10);
-      const cells = new Set();
-      if (M.template.type === "circle") {
-        const { cx, cy } = M.template;
-        for (let x = Math.max(0, cx - R); x <= Math.min(M.map.cols - 1, cx + R); x++) {
-          for (let y = Math.max(0, cy - R); y <= Math.min(M.map.rows - 1, cy + R); y++) {
-            if (Math.hypot(x - cx, y - cy) <= R + 0.35) cells.add(cellKey(x, y));
-          }
-        }
-        cells.forEach((k) => {
-          const [x, y] = k.split(",").map(Number);
-          toolLayer.appendChild(svgEl("rect", { x: x * CELL, y: y * CELL, width: CELL, height: CELL, class: "ov-area-cell" }));
-        });
-        const px = (cx + 0.5) * CELL;
-        const py = (cy + 0.5) * CELL;
-        toolLayer.appendChild(svgEl("circle", { cx: px, cy: py, r: (R + 0.5) * CELL, class: "ov-area-shape" }));
-        toolLayer.appendChild(svgEl("circle", { cx: px, cy: py, r: 7, class: "ov-dot" }));
-        const n = tokensInCells(cells).length;
-        drawLabel(px, py - 22, `Explosão • raio ${R} • ${n} ${n === 1 ? "alvo" : "alvos"}`);
-      } else {
-        const { ox, oy, tx, ty } = M.template;
-        const px = (ox + 0.5) * CELL;
-        const py = (oy + 0.5) * CELL;
-        const angle = Math.atan2(ty - py, tx - px);
-        const half = Math.PI / 4; // cone de 90°
-        for (let x = Math.max(0, ox - R); x <= Math.min(M.map.cols - 1, ox + R); x++) {
-          for (let y = Math.max(0, oy - R); y <= Math.min(M.map.rows - 1, oy + R); y++) {
-            if (x === ox && y === oy) continue;
-            const d = Math.hypot(x - ox, y - oy);
-            if (d > R + 0.35) continue;
-            let diff = Math.atan2(y - oy, x - ox) - angle;
-            diff = Math.atan2(Math.sin(diff), Math.cos(diff));
-            if (Math.abs(diff) <= half + 0.06) cells.add(cellKey(x, y));
-          }
-        }
-        cells.forEach((k) => {
-          const [x, y] = k.split(",").map(Number);
-          toolLayer.appendChild(svgEl("rect", { x: x * CELL, y: y * CELL, width: CELL, height: CELL, class: "ov-area-cell" }));
-        });
-        const rr = (R + 0.5) * CELL;
-        const a1 = angle - half;
-        const a2 = angle + half;
-        const d = `M ${px} ${py} L ${px + rr * Math.cos(a1)} ${py + rr * Math.sin(a1)} A ${rr} ${rr} 0 0 1 ${px + rr * Math.cos(a2)} ${py + rr * Math.sin(a2)} Z`;
-        toolLayer.appendChild(svgEl("path", { d, class: "ov-area-shape" }));
-        toolLayer.appendChild(svgEl("circle", { cx: px, cy: py, r: 7, class: "ov-dot" }));
-        const n = tokensInCells(cells).length;
-        drawLabel(px + Math.cos(angle) * rr * 0.55, py + Math.sin(angle) * rr * 0.55, `Cone • ${R} espaços • ${n} ${n === 1 ? "alvo" : "alvos"}`);
-      }
+    if (M.tplDraft) {
+      drawTemplateGeometry(toolLayer, {
+        shape: M.tplDraft.shape,
+        cx: M.tplDraft.cx,
+        cy: M.tplDraft.cy,
+        radius: M.tplDraft.radius,
+        angle: M.tplDraft.angle,
+        isSelected: true,
+        isHidden: false,
+        isDraft: true
+      });
     }
 
     if (M.fogPaint || M.tool === "fog") {
-      // contorno do grid quando pintando névoa (ajuda visual)
       toolLayer.appendChild(svgEl("rect", { x: 1, y: 1, width: boardW() - 2, height: boardH() - 2, class: "ov-fog-frame" }));
     }
+    renderPowerOverlay();
+  }
+
+  function renderPowerOverlay() {
+    powerLayer.innerHTML = "";
+    const po = M.powerOverlay;
+    if (!po || !po.power) {
+      if (powerBannerEl) {
+        powerBannerEl.classList.add("view-hidden");
+        powerBannerEl.innerHTML = "";
+      }
+      return;
+    }
+
+    const power = po.power;
+    const g = power.grid || {};
+    const cState = G.charStates[po.charId];
+    const rank = (cState && cState.rank) || 4;
+    const casterToken =
+      M.tokens[`hero_${po.charId}`] ||
+      Object.values(M.tokens).find((t) => t.kind === "player" && t.refId === po.charId) ||
+      null;
+
+    const cx = casterToken ? casterToken.x + (casterToken.size - 1) / 2 : Math.floor(M.map.cols / 2);
+    const cy = casterToken ? casterToken.y + (casterToken.size - 1) / 2 : Math.floor(M.map.rows / 2);
+    const px = (cx + 0.5) * CELL;
+    const py = (cy + 0.5) * CELL;
+
+    const effRange = g.rangePerRank ? g.rangePerRank * rank : g.rangeSpaces || 0;
+    const effAreaRad = g.areaRadiusPerRank ? g.areaRadiusPerRank * rank : g.areaRadius || 0;
+
+    // 1. Anel de Alcance Normal (esmeralda) & Dobro com Trouble (âmbar) — padrão Chebyshev (quadrado no grid)
+    if (effRange > 0 && effRange <= 60) {
+      const halfN = (effRange + 0.5) * CELL;
+      powerLayer.appendChild(
+        svgEl("rect", {
+          x: px - halfN,
+          y: py - halfN,
+          width: halfN * 2,
+          height: halfN * 2,
+          rx: 6,
+          class: "ov-range-normal"
+        })
+      );
+      if (!g.earshot) {
+        const halfT = (effRange * 2 + 0.5) * CELL;
+        powerLayer.appendChild(
+          svgEl("rect", {
+            x: px - halfT,
+            y: py - halfT,
+            width: halfT * 2,
+            height: halfT * 2,
+            rx: 8,
+            class: "ov-range-trouble"
+          })
+        );
+      }
+    }
+
+    // 2. Prévia de Área de Efeito (quando centrado no conjurador ou em ponto de referência)
+    if (g.areaType === "circle" && effAreaRad > 0) {
+      const drawRad = Math.min(effAreaRad, 40);
+      drawTemplateGeometry(powerLayer, {
+        shape: "circle",
+        cx: Math.round(cx),
+        cy: Math.round(cy),
+        radius: drawRad,
+        angle: 0,
+        isSelected: true,
+        isHidden: false,
+        isDraft: false
+      });
+    }
+
+    // 3. Contagem de alvos visíveis no alcance / área
+    const visibleFoes = Object.values(M.tokens).filter(
+      (t) => t.kind !== "template" && isTokenVisible(t) && (!casterToken || t.id !== casterToken.id)
+    );
+    const inNormal = [];
+    const inTrouble = [];
+    const inArea = [];
+    visibleFoes.forEach((t) => {
+      const dist = chebyshev(Math.round(cx), Math.round(cy), t.x, t.y);
+      if (effAreaRad > 0 && g.areaSelf && dist <= effAreaRad) inArea.push(`${t.label} (${dist})`);
+      if (effRange > 0) {
+        if (dist <= effRange) inNormal.push(`${t.label} (${dist})`);
+        else if (!g.earshot && dist <= effRange * 2) inTrouble.push(`${t.label} (${dist})`);
+      }
+    });
+
+    if (powerBannerEl) {
+      const chips = [];
+      if (effRange > 0) {
+        const m = (effRange * 1.5).toFixed(effRange % 2 === 0 ? 0 : 1).replace(".", ",");
+        chips.push(`<span class="mpb-chip">Alcance: ${effRange} casas (${m} m)</span>`);
+        if (!g.earshot && effRange <= 60) chips.push(`<span class="mpb-chip is-warn">Trouble: ${effRange + 1}–${effRange * 2} casas</span>`);
+      }
+      if (effAreaRad > 0) chips.push(`<span class="mpb-chip is-area">Área Raio: ${effAreaRad} casas</span>`);
+      if (g.pushPerRank) chips.push(`<span class="mpb-chip is-area">Empurrão: ${g.pushPerRank * rank} casas</span>`);
+      if (g.los) chips.push(`<span class="mpb-chip">Linha de Visão</span>`);
+      if (g.earshot) chips.push(`<span class="mpb-chip">Alcance Auditivo</span>`);
+      if (power.conc || power.usesConcentration) chips.push(`<span class="mpb-chip is-warn">Concentração</span>`);
+
+      let targetLine = casterToken
+        ? `Origem: <strong>${esc(casterToken.label)}</strong> (${casterToken.x}, ${casterToken.y})`
+        : `Token de ${esc((G.CHARACTERS[po.charId] && G.CHARACTERS[po.charId].firstName) || "herói")} não está no mapa (usando centro do grid)`;
+
+      if (inArea.length) targetLine += ` • <strong>Na área (${inArea.length}):</strong> ${esc(inArea.slice(0, 4).join(", "))}`;
+      else if (inNormal.length) targetLine += ` • <strong>No alcance (${inNormal.length}):</strong> ${esc(inNormal.slice(0, 4).join(", "))}`;
+      if (inTrouble.length) targetLine += ` • <strong>Trouble (${inTrouble.length}):</strong> ${esc(inTrouble.slice(0, 3).join(", "))}`;
+
+      powerBannerEl.classList.remove("view-hidden");
+      powerBannerEl.innerHTML = `
+        <div class="mpb-top">
+          <div class="mpb-title-row">
+            <span class="mpb-eyebrow">PROJEÇÃO TÁTICA DE PODER</span>
+            <strong class="mpb-title">${esc(power.name)}</strong>
+          </div>
+          <div class="mpb-actions">
+            ${effAreaRad > 0 ? `<button type="button" class="small-btn accent" id="mpbPinTplBtn">◎ Fixar Molde (${Math.min(effAreaRad, 40)} esp.)</button>` : ""}
+            <button type="button" class="small-btn" id="mpbClearBtn">✕ Limpar</button>
+          </div>
+        </div>
+        <div class="mpb-chips">${chips.join("")}</div>
+        <div class="mpb-targets">${targetLine}</div>
+      `;
+
+      const pinBtn = powerBannerEl.querySelector("#mpbPinTplBtn");
+      if (pinBtn) {
+        pinBtn.addEventListener("click", () => {
+          const r = clampInt(effAreaRad, 1, 40, 10);
+          const id = `tpl_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`;
+          const data = {
+            label: power.name.slice(0, 38),
+            kind: "template",
+            refId: power.id || "",
+            x: clampInt(Math.round(cx), 0, M.map.cols - 1),
+            y: clampInt(Math.round(cy), 0, M.map.rows - 1),
+            size: 1,
+            shape: "circle",
+            radius: r,
+            angle: 0,
+            hiddenFromPlayers: false,
+            createdBy: G.state.sessionDisplayName || (isGM() ? "Mestre" : "Jogador")
+          };
+          writeToken(id, data);
+          pushHistory({ type: "token", id, label: `Molde ${power.name}`, before: null, after: { ...M.tokens[id] } });
+          M.selectedId = id;
+          M.powerOverlay = null;
+          sfx("confirm");
+          renderAll();
+          renderSide();
+          G.showToast(`Molde "${power.name}" (raio ${r}) fixado no grid!`);
+        });
+      }
+      const clrBtn = powerBannerEl.querySelector("#mpbClearBtn");
+      if (clrBtn) {
+        clrBtn.addEventListener("click", () => {
+          M.powerOverlay = null;
+          renderOverlay();
+        });
+      }
+    }
+  }
+
+  function projectPowerOnGrid({ charId, power }) {
+    if (!power) return;
+    M.powerOverlay = { charId: charId || G.state.activeCharId || "loki", power };
+    G.showView("map");
+    if (isGM() && !M.tokens[`hero_${M.powerOverlay.charId}`]) {
+      placeHeroes();
+    }
+    const casterToken = M.tokens[`hero_${M.powerOverlay.charId}`];
+    setTool("move");
+    renderAll();
+    requestAnimationFrame(() => {
+      if (casterToken) centerOnToken(casterToken);
+    });
+    sfx("spotlight");
+  }
+
+  /* Barra Contextual Flutuante estilo Owlbear no topo do viewport */
+  function renderQuickBar() {
+    if (!quickBar) return;
+    const t = M.selectedId ? M.tokens[M.selectedId] : null;
+    if (!t || !isTokenVisible(t)) {
+      quickBar.classList.add("view-hidden");
+      quickBar.innerHTML = "";
+      return;
+    }
+
+    quickBar.classList.remove("view-hidden");
+    const gm = isGM();
+
+    if (t.kind === "template") {
+      const cells = getTemplateCells(t.shape, t.x, t.y, t.radius, t.angle);
+      const count = countTargetsInCells(cells);
+      quickBar.innerHTML = `
+        <span class="qb-title">${t.shape === "cone" ? "◤" : "◎"} ${esc(t.label)}</span>
+        <span class="qb-meta">${t.radius} esp. • ${count} ${count === 1 ? "alvo" : "alvos"}</span>
+        <button type="button" class="qb-btn" data-qb="rad-minus" title="Diminuir raio">− Raio</button>
+        <button type="button" class="qb-btn" data-qb="rad-plus" title="Aumentar raio">+ Raio</button>
+        ${t.shape === "cone" ? `<button type="button" class="qb-btn" data-qb="rot-45" title="Girar cone +45°">↻ 45°</button>` : ""}
+        ${gm ? `<button type="button" class="qb-btn" data-qb="hide" title="Ocultar / Revelar">${t.hiddenFromPlayers ? "👁" : "⊘"}</button>` : ""}
+        <button type="button" class="qb-btn" data-qb="dup" title="Duplicar (Ctrl+D)">⧉</button>
+        <button type="button" class="qb-btn is-del" data-qb="del" title="Remover (Delete)">🗑</button>
+      `;
+    } else {
+      const v = getTokenVitals(t);
+      const isHero = t.kind === "player";
+      const isMine = isHero && t.refId === myCharId();
+      const B = window.GrimorioBestiary;
+      const tpl = !isHero && B ? B.getTemplate(t.refId) : null;
+      quickBar.innerHTML = `
+        <span class="qb-title">${esc(t.label)}</span>
+        <span class="qb-meta">${gm || isMine ? `HP ${v.hp}/${v.hpMax}` : esc(publicHealthLabel(v))}</span>
+        ${gm ? `<button type="button" class="qb-btn" data-qb="hp-5" title="-5 Saúde">−5</button>` : ""}
+        ${gm ? `<button type="button" class="qb-btn" data-qb="hp+5" title="+5 Saúde">+5</button>` : ""}
+        ${gm && tpl ? `<button type="button" class="qb-btn is-accent" data-qb="atk" title="Rolar Ataque d616">🎲 Atacar</button>` : ""}
+        ${gm || isMine ? (isHero ? `<button type="button" class="qb-btn" data-qb="sheet" title="Abrir ficha">Ficha</button>` : "") : ""}
+        ${gm ? `<button type="button" class="qb-btn" data-qb="hide" title="Ocultar / Revelar">${t.hiddenFromPlayers ? "👁" : "⊘"}</button>` : ""}
+        ${gm && !isHero ? `<button type="button" class="qb-btn" data-qb="dup" title="Duplicar (Ctrl+D)">⧉</button>` : ""}
+        ${gm ? `<button type="button" class="qb-btn is-del" data-qb="del" title="Remover (Delete)">🗑</button>` : ""}
+      `;
+    }
+
+    quickBar.querySelectorAll("[data-qb]").forEach((btn) => {
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const act = btn.dataset.qb;
+        const cur = M.tokens[t.id];
+        if (!cur) return;
+        if (act === "del") return removeTokenWithUndo(cur.id);
+        if (act === "dup") return duplicateToken(cur.id);
+        if (act === "hp-5") return applyVitalDelta(cur.id, "health", -5);
+        if (act === "hp+5") return applyVitalDelta(cur.id, "health", 5);
+        if (act === "sheet" && cur.kind === "player") return G.openCharacterSheet(cur.refId);
+        if (act === "atk" && window.GrimorioBestiary) {
+          const tpl = window.GrimorioBestiary.getTemplate(cur.refId);
+          if (tpl) window.GrimorioBestiary.openAttackModal(tpl, cur.id);
+          return;
+        }
+        if (act === "hide" && isGM()) {
+          const before = { ...cur };
+          writeToken(cur.id, { hiddenFromPlayers: !cur.hiddenFromPlayers });
+          pushHistory({ type: "token", id: cur.id, label: "Visibilidade", before, after: { ...M.tokens[cur.id] } });
+          renderSide();
+          return;
+        }
+        if (act === "rad-minus" || act === "rad-plus") {
+          const nextR = clampInt(cur.radius + (act === "rad-plus" ? 1 : -1), 1, 40, cur.radius);
+          if (nextR === cur.radius) return;
+          const before = { ...cur };
+          writeToken(cur.id, { radius: nextR });
+          pushHistory({ type: "token", id: cur.id, label: `Raio ${cur.label}`, before, after: { ...M.tokens[cur.id] } });
+          sfx("click");
+          renderSide();
+          return;
+        }
+        if (act === "rot-45") {
+          const before = { ...cur };
+          const nextA = (cur.angle + 45) % 360;
+          writeToken(cur.id, { angle: nextA });
+          pushHistory({ type: "token", id: cur.id, label: `Girar ${cur.label}`, before, after: { ...M.tokens[cur.id] } });
+          sfx("click");
+          renderSide();
+        }
+      });
+    });
   }
 
   function renderHeader() {
     const entry = G.getCurrentTurnEntry();
     turnNameEl.textContent = entry ? entry.name : "—";
     roundNumEl.textContent = G.state.gmRound;
-    eyebrowEl.textContent = isGM()
-      ? "GRID DE BATALHA • MODO MESTRE"
-      : "GRID DE BATALHA • TEMPO REAL";
+    const scLabel = M.map.activeSceneName ? ` • CENA: ${M.map.activeSceneName.toUpperCase()}` : "";
+    eyebrowEl.textContent = (isGM() ? "GRID DE BATALHA • MODO MESTRE" : "GRID DE BATALHA • TEMPO REAL") + scLabel;
     openGmBtn.classList.toggle("view-hidden", !isGM());
     openSheetBtn.classList.toggle("view-hidden", isGM() || !myCharId());
     toolbar.querySelectorAll(".gm-only").forEach((b) => b.classList.toggle("view-hidden", !isGM()));
     if (!isGM() && M.tool === "fog") setTool("move");
+    updateHistoryUI();
   }
 
   function renderAll() {
     renderBoardFrame();
+    renderTemplatesLayer();
     renderTokens();
     renderFog();
     renderOverlay();
+    renderQuickBar();
     renderHeader();
     refreshSideLive();
   }
@@ -819,6 +1392,7 @@
     M.lastPingShownAt = p.at;
     if (Date.now() - p.at > PING_MAX_AGE_MS) return;
     showPing(clampInt(p.x, 0, 59), clampInt(p.y, 0, 59), String(p.by || "").slice(0, 28));
+    if (isMapVisible()) sfx("ping");
   }
 
   function sendPing(cx, cy) {
@@ -828,6 +1402,7 @@
     const by = G.state.sessionDisplayName || (isGM() ? "Mestre" : "Jogador");
     M.lastPingShownAt = now;
     showPing(cx, cy, by);
+    sfx("ping");
     writeMap({ ping: { x: cx, y: cy, by, at: now } });
   }
 
@@ -838,7 +1413,7 @@
     if (tool === "fog" && !isGM()) return;
     M.tool = tool;
     M.ruler = null;
-    M.template = null;
+    M.tplDraft = null;
     viewport.dataset.tool = tool;
     toolbar.querySelectorAll("[data-map-tool]").forEach((b) => b.classList.toggle("active", b.dataset.mapTool === tool));
     toolbar.querySelectorAll("[data-opt-for]").forEach((grp) => {
@@ -863,7 +1438,7 @@
   function cancelDrag() {
     if (!M.drag) return;
     M.drag = null;
-    renderTokens();
+    renderAll();
   }
 
   function applyFogBrush(cx, cy) {
@@ -883,11 +1458,14 @@
 
   function onPointerDown(e) {
     if (!isMapVisible()) return;
+    if (e.target.closest("#mapQuickBar") || e.target.closest(".map-zoom-controls")) return;
+
     M.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
 
     if (M.pointers.size === 2) {
-      // Pinça (zoom com dois dedos): cancela qualquer arraste sem gravar nada
       cancelDrag();
+      M.tplAdjust = null;
+      M.tplDraft = null;
       M.pan = null;
       M.pendingSelect = null;
       const pts = [...M.pointers.values()];
@@ -902,7 +1480,7 @@
     }
     if (M.pointers.size > 2) return;
 
-    if (e.button === 1) {
+    if (e.button === 1 || M.spaceHeld) {
       e.preventDefault();
       startPan(e, false);
       return;
@@ -911,6 +1489,25 @@
 
     const { bx, by } = clientToBoard(e.clientX, e.clientY);
     const { cx, cy } = boardToCell(bx, by);
+
+    const handleEl = e.target.closest("[data-tpl-handle]");
+    if (handleEl) {
+      const t = M.tokens[handleEl.dataset.tplHandle];
+      if (t && canMoveToken(t)) {
+        M.tplAdjust = {
+          id: t.id,
+          pointerId: e.pointerId,
+          origRadius: t.radius,
+          origAngle: t.angle,
+          radius: t.radius,
+          angle: t.angle
+        };
+        sfx("pick");
+        e.preventDefault();
+        return;
+      }
+    }
+
     const tokenEl = e.target.closest(".map-token");
 
     switch (M.tool) {
@@ -927,9 +1524,12 @@
               grabOffY: by - t.y * CELL,
               origX: t.x,
               origY: t.y,
+              previewX: t.x,
+              previewY: t.y,
               moved: false,
               el: tokenEl
             };
+            sfx("pick");
           } else if (t) {
             M.pendingSelect = { id: t.id, pointerId: e.pointerId };
           }
@@ -943,13 +1543,21 @@
         renderOverlay();
         break;
       case "circle":
-        M.template = { type: "circle", cx, cy, pointerId: e.pointerId };
+      case "cone": {
+        const defR = clampInt(radiusInput.value, 1, 40, 6);
+        M.tplDraft = {
+          shape: M.tool,
+          cx,
+          cy,
+          radius: defR,
+          defaultRadius: defR,
+          angle: 0,
+          dragged: false,
+          pointerId: e.pointerId
+        };
         renderOverlay();
         break;
-      case "cone":
-        M.template = { type: "cone", ox: cx, oy: cy, tx: bx + CELL, ty: by, pointerId: e.pointerId };
-        renderOverlay();
-        break;
+      }
       case "ping":
         sendPing(cx, cy);
         break;
@@ -959,7 +1567,7 @@
           G.showToast("Ligue a Névoa de Guerra no painel lateral para pintar.");
           break;
         }
-        M.fogPaint = { set: new Set(M.fogSet), pointerId: e.pointerId, changed: false };
+        M.fogPaint = { set: new Set(M.fogSet), origHidden: [...M.map.fogHidden], pointerId: e.pointerId, changed: false };
         if (applyFogBrush(cx, cy)) renderFog();
         break;
       default:
@@ -990,8 +1598,26 @@
       return;
     }
 
+    const { bx, by } = clientToBoard(e.clientX, e.clientY);
+    const { cx, cy } = boardToCell(bx, by);
+
+    if (M.tplAdjust && e.pointerId === M.tplAdjust.pointerId) {
+      const t = M.tokens[M.tplAdjust.id];
+      if (!t) return;
+      const ox = (t.x + 0.5) * CELL;
+      const oy = (t.y + 0.5) * CELL;
+      const distCells = clampInt(Math.round(Math.hypot(bx - ox, by - oy) / CELL - 0.5), 1, 40, t.radius);
+      M.tplAdjust.radius = distCells;
+      if (t.shape === "cone") {
+        const deg = Math.round((Math.atan2(by - oy, bx - ox) * 180) / Math.PI);
+        M.tplAdjust.angle = ((deg % 360) + 360) % 360;
+      }
+      renderTemplatesLayer();
+      renderTokens();
+      return;
+    }
+
     if (M.drag && e.pointerId === M.drag.pointerId) {
-      // Movimento 100% LOCAL — nenhuma escrita no Firestore aqui.
       const d = M.drag;
       if (!d.moved && Math.hypot(e.clientX - d.startClientX, e.clientY - d.startClientY) > 4) {
         d.moved = true;
@@ -1000,16 +1626,34 @@
       if (!d.moved) return;
       const t = M.tokens[d.id];
       if (!t) return;
-      const { bx, by } = clientToBoard(e.clientX, e.clientY);
       const maxX = boardW() - t.size * CELL;
       const maxY = boardH() - t.size * CELL;
-      d.el.style.left = `${Math.max(0, Math.min(maxX, bx - d.grabOffX))}px`;
-      d.el.style.top = `${Math.max(0, Math.min(maxY, by - d.grabOffY))}px`;
+      const leftPx = Math.max(0, Math.min(maxX, bx - d.grabOffX));
+      const topPx = Math.max(0, Math.min(maxY, by - d.grabOffY));
+      d.el.style.left = `${leftPx}px`;
+      d.el.style.top = `${topPx}px`;
+      d.previewX = clampInt(Math.round(leftPx / CELL), 0, M.map.cols - t.size);
+      d.previewY = clampInt(Math.round(topPx / CELL), 0, M.map.rows - t.size);
+      if (t.kind === "template") renderTemplatesLayer();
+      renderOverlay();
       return;
     }
 
-    const { bx, by } = clientToBoard(e.clientX, e.clientY);
-    const { cx, cy } = boardToCell(bx, by);
+    if (M.tplDraft && e.pointerId === M.tplDraft.pointerId) {
+      const ox = (M.tplDraft.cx + 0.5) * CELL;
+      const oy = (M.tplDraft.cy + 0.5) * CELL;
+      const distPx = Math.hypot(bx - ox, by - oy);
+      if (distPx > CELL * 0.6) {
+        M.tplDraft.dragged = true;
+        M.tplDraft.radius = clampInt(Math.round(distPx / CELL), 1, 40, M.tplDraft.defaultRadius);
+        if (M.tplDraft.shape === "cone") {
+          const deg = Math.round((Math.atan2(by - oy, bx - ox) * 180) / Math.PI);
+          M.tplDraft.angle = ((deg % 360) + 360) % 360;
+        }
+        renderOverlay();
+      }
+      return;
+    }
 
     if (M.ruler && M.ruler.pointerId === e.pointerId) {
       if (M.ruler.bx !== cx || M.ruler.by !== cy) {
@@ -1017,18 +1661,6 @@
         M.ruler.by = cy;
         renderOverlay();
       }
-      return;
-    }
-
-    if (M.template && M.template.pointerId === e.pointerId) {
-      if (M.template.type === "circle") {
-        M.template.cx = cx;
-        M.template.cy = cy;
-      } else {
-        M.template.tx = bx;
-        M.template.ty = by;
-      }
-      renderOverlay();
       return;
     }
 
@@ -1052,8 +1684,24 @@
       viewport.classList.remove("is-panning");
       if (!p.moved && p.backgroundClick && M.selectedId) {
         M.selectedId = null;
-        renderTokens();
+        renderAll();
         renderSide();
+      }
+      return;
+    }
+
+    if (M.tplAdjust && e.pointerId === M.tplAdjust.pointerId) {
+      const adj = M.tplAdjust;
+      M.tplAdjust = null;
+      const t = M.tokens[adj.id];
+      if (t && (adj.radius !== adj.origRadius || adj.angle !== adj.origAngle)) {
+        const before = { ...t };
+        writeToken(t.id, { radius: adj.radius, angle: adj.angle });
+        pushHistory({ type: "token", id: t.id, label: `Ajustar ${t.label}`, before, after: { ...M.tokens[t.id] } });
+        sfx("drop");
+        renderSide();
+      } else {
+        renderAll();
       }
       return;
     }
@@ -1067,15 +1715,49 @@
         selectToken(t.id);
         return;
       }
-      const { bx, by } = clientToBoard(e.clientX, e.clientY);
-      const nx = clampInt(Math.round((bx - d.grabOffX) / CELL), 0, M.map.cols - t.size);
-      const ny = clampInt(Math.round((by - d.grabOffY) / CELL), 0, M.map.rows - t.size);
+      const nx = d.previewX;
+      const ny = d.previewY;
       if (nx !== d.origX || ny !== d.origY) {
-        // ÚNICA escrita do arraste: acontece só agora, ao soltar o token.
+        const before = { ...t };
         writeToken(t.id, { x: nx, y: ny });
+        pushHistory({ type: "token", id: t.id, label: `Mover ${t.label}`, before, after: { ...M.tokens[t.id] } });
+        sfx("drop");
+        const el = tokenLayer.querySelector(`[data-token-id="${CSS.escape(t.id)}"]`);
+        if (el) {
+          el.classList.remove("just-dropped");
+          void el.offsetWidth;
+          el.classList.add("just-dropped");
+        }
       } else {
-        renderTokens();
+        renderAll();
       }
+      return;
+    }
+
+    if (M.tplDraft && e.pointerId === M.tplDraft.pointerId) {
+      const dr = M.tplDraft;
+      M.tplDraft = null;
+      const id = `tpl_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`;
+      const label = dr.shape === "cone" ? "Cone de Área" : "Explosão";
+      const newData = {
+        label,
+        kind: "template",
+        shape: dr.shape,
+        x: dr.cx,
+        y: dr.cy,
+        size: 1,
+        radius: dr.dragged ? dr.radius : dr.defaultRadius,
+        angle: dr.angle,
+        hiddenFromPlayers: false,
+        createdBy: G.state.sessionDisplayName || (isGM() ? "Mestre" : "Jogador")
+      };
+      writeToken(id, newData);
+      M.selectedId = id;
+      pushHistory({ type: "token", id, label: `Criar ${label}`, before: null, after: { ...M.tokens[id] } });
+      sfx("template");
+      setTool("move");
+      renderSide();
+      G.showToast(`${label} fixada no mapa — arraste, ajuste pela alça ou aperte Delete para remover.`);
       return;
     }
 
@@ -1091,17 +1773,14 @@
       return;
     }
 
-    if (M.template && M.template.pointerId === e.pointerId) {
-      M.template.pointerId = null;
-      return;
-    }
-
     if (M.fogPaint && M.fogPaint.pointerId === e.pointerId) {
       const fp = M.fogPaint;
       M.fogPaint = null;
       if (fp.changed) {
-        // ÚNICA escrita da pincelada de névoa (ao soltar).
-        writeMap({ fogHidden: [...fp.set] });
+        const after = [...fp.set];
+        writeMap({ fogHidden: after });
+        pushHistory({ type: "fog", label: "Névoa de Guerra", before: fp.origHidden, after });
+        sfx("drop");
       } else {
         renderFog();
       }
@@ -1111,6 +1790,14 @@
   function onPointerCancel(e) {
     M.pointers.delete(e.pointerId);
     if (M.drag && M.drag.pointerId === e.pointerId) cancelDrag();
+    if (M.tplAdjust && M.tplAdjust.pointerId === e.pointerId) {
+      M.tplAdjust = null;
+      renderAll();
+    }
+    if (M.tplDraft && M.tplDraft.pointerId === e.pointerId) {
+      M.tplDraft = null;
+      renderOverlay();
+    }
     if (M.pan && M.pan.pointerId === e.pointerId) {
       M.pan = null;
       viewport.classList.remove("is-panning");
@@ -1149,7 +1836,17 @@
       toolbar.querySelectorAll("[data-fog-brush]").forEach((b) => b.classList.toggle("active", b === btn));
     });
   });
-  radiusInput.addEventListener("input", renderOverlay);
+
+  if (undoBtn) undoBtn.addEventListener("click", performUndo);
+  if (redoBtn) redoBtn.addEventListener("click", performRedo);
+  if (toggleSideBtn) {
+    toggleSideBtn.addEventListener("click", () => {
+      M.sideCollapsed = !M.sideCollapsed;
+      if (mapBody) mapBody.classList.toggle("is-side-collapsed", M.sideCollapsed);
+      toggleSideBtn.classList.toggle("active", !M.sideCollapsed);
+      requestAnimationFrame(() => applyTransform());
+    });
+  }
 
   $("mapZoomInBtn").addEventListener("click", () => zoomCenter(1.2));
   $("mapZoomOutBtn").addEventListener("click", () => zoomCenter(1 / 1.2));
@@ -1161,15 +1858,77 @@
     if (id) G.openCharacterSheet(id);
   });
 
+  /* Atalhos de Teclado estilo Owlbear Rodeo */
   document.addEventListener("keydown", (e) => {
-    if (!isMapVisible() || e.key !== "Escape") return;
-    M.ruler = null;
-    M.template = null;
-    if (M.selectedId) {
-      M.selectedId = null;
-      renderSide();
+    if (!isMapVisible()) return;
+    const tag = document.activeElement ? document.activeElement.tagName : "";
+    const inInput = /^(INPUT|TEXTAREA|SELECT)$/.test(tag);
+
+    if (e.key === "Escape") {
+      M.ruler = null;
+      M.tplDraft = null;
+      if (M.selectedId) {
+        M.selectedId = null;
+        renderSide();
+      }
+      setTool("move");
+      return;
     }
-    renderAll();
+
+    if (inInput) return;
+
+    if ((e.ctrlKey || e.metaKey) && !e.altKey) {
+      const k = e.key.toLowerCase();
+      if (k === "z" && !e.shiftKey) {
+        e.preventDefault();
+        performUndo();
+        return;
+      }
+      if (k === "y" || (k === "z" && e.shiftKey)) {
+        e.preventDefault();
+        performRedo();
+        return;
+      }
+      if (k === "d" && M.selectedId) {
+        e.preventDefault();
+        duplicateToken(M.selectedId);
+        return;
+      }
+    }
+
+    if ((e.key === "Delete" || e.key === "Backspace") && M.selectedId) {
+      e.preventDefault();
+      removeTokenWithUndo(M.selectedId);
+      return;
+    }
+
+    if (e.code === "Space") {
+      if (!M.spaceHeld) {
+        M.spaceHeld = true;
+        viewport.classList.add("is-panning");
+      }
+      e.preventDefault();
+      return;
+    }
+
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const k = e.key.toLowerCase();
+    if (k === "v") setTool("move");
+    else if (k === "r" || k === "m") setTool("ruler");
+    else if (k === "c") setTool("circle");
+    else if (k === "k") setTool("cone");
+    else if (k === "p") setTool("ping");
+    else if (k === "f" && isGM()) setTool("fog");
+    else if (k === "0") fitToViewport();
+    else if (k === "+" || k === "=") zoomCenter(1.2);
+    else if (k === "-") zoomCenter(1 / 1.2);
+  });
+
+  document.addEventListener("keyup", (e) => {
+    if (e.code === "Space" && M.spaceHeld) {
+      M.spaceHeld = false;
+      if (!M.pan) viewport.classList.remove("is-panning");
+    }
   });
 
   /* ------------------------------------------------------------------------
@@ -1178,7 +1937,7 @@
   function isAreaFree(x, y, size, ignoreId) {
     if (x < 0 || y < 0 || x + size > M.map.cols || y + size > M.map.rows) return false;
     return !Object.values(M.tokens).some((t) => {
-      if (t.id === ignoreId) return false;
+      if (t.id === ignoreId || t.kind === "template") return false;
       return x < t.x + t.size && x + size > t.x && y < t.y + t.size && y + size > t.y;
     });
   }
@@ -1224,17 +1983,19 @@
         drFocus: num(def.damageReduction && def.damageReduction.focus, 0),
         hiddenFromPlayers: false,
         conditions: [],
-        imageUrl: "",
+        imageUrl: sanitizeAssetPath(c.tokenUrl || ""),
         initId: `init_${charId}`
       });
       created += 1;
     });
+    if (created) sfx("drop");
     G.showToast(created ? `${created} herói(s) posicionado(s) no mapa.` : "Os heróis já estão no mapa.");
   }
 
   function nextTokenNumber(refId, baseName) {
     let maxN = 0;
     Object.values(M.tokens).forEach((t) => {
+      if (t.kind === "template") return;
       if (t.refId !== refId && normalizeName(t.label.replace(/#\d+\s*$/, "")) !== normalizeName(baseName)) return;
       const n = parseInt(tokenNumberSuffix(t.label), 10);
       if (n > maxN) maxN = n;
@@ -1243,7 +2004,6 @@
     return maxN + 1;
   }
 
-  // Usado pelo Bestiário: cria uma instância única do NPC no grid
   function createNpcToken(tpl) {
     const id = `npc_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
     const size = [1, 2, 3].includes(Number(tpl.size)) ? Number(tpl.size) : 1;
@@ -1272,6 +2032,7 @@
       imageUrl: sanitizeAssetPath(tpl.tokenPath),
       initId: `init_${id}`
     });
+    sfx("drop");
     return { id, label, initId: `init_${id}`, hpMax };
   }
 
@@ -1280,7 +2041,7 @@
      ------------------------------------------------------------------------ */
   function applyVitalDelta(tokenId, type, delta, source = "Mesa Tática") {
     const t = M.tokens[tokenId];
-    if (!t || !delta) return;
+    if (!t || t.kind === "template" || !delta) return;
     const isHealth = type === "health";
     const label = isHealth ? "SAÚDE" : "FOCUS";
 
@@ -1307,9 +2068,12 @@
     const old = t[key];
     const nextVal = Math.max(-t[maxKey], Math.min(t[maxKey], t[key] + delta));
     if (old === nextVal) return;
+    const before = { ...t };
     const after = { ...t, [key]: nextVal };
     const conds = computeConditions(getTokenVitals(after));
     writeToken(tokenId, { [key]: nextVal, conditions: conds });
+    pushHistory({ type: "token", id: tokenId, label: `${label} ${t.label}`, before, after: { ...M.tokens[tokenId] } });
+    sfx(delta < 0 ? "damage" : "heal");
     const condTxt = conds.length ? ` • ${conds.join(", ")}` : "";
     G.logSessionEvent(
       "vital",
@@ -1326,7 +2090,7 @@
     const t = M.tokens[id];
     if (!t || !isTokenVisible(t)) return;
     M.selectedId = id;
-    renderTokens();
+    renderAll();
     renderSide();
   }
 
@@ -1337,9 +2101,8 @@
   }
 
   function refreshSideLive() {
-    // Atualiza apenas números/barras marcados com data-live, sem destruir formulários
     const t = M.selectedId ? M.tokens[M.selectedId] : null;
-    if (!t) return;
+    if (!t || t.kind === "template") return;
     const v = getTokenVitals(t);
     sidePanel.querySelectorAll("[data-live]").forEach((el) => {
       const k = el.dataset.live;
@@ -1361,7 +2124,8 @@
   function renderSide() {
     const t = M.selectedId ? M.tokens[M.selectedId] : null;
     if (t && isTokenVisible(t)) {
-      if (isGM()) renderGmTokenPanel(t);
+      if (t.kind === "template") renderTemplatePanel(t);
+      else if (isGM()) renderGmTokenPanel(t);
       else renderPlayerTokenPanel(t);
     } else {
       renderOverviewPanel();
@@ -1372,12 +2136,23 @@
   function tokenListHtml() {
     const list = Object.values(M.tokens)
       .filter(isTokenVisible)
-      .sort((a, b) => (a.kind === b.kind ? a.label.localeCompare(b.label) : a.kind === "player" ? -1 : 1));
+      .sort((a, b) => {
+        const order = { player: 0, npc: 1, template: 2 };
+        return order[a.kind] !== order[b.kind] ? order[a.kind] - order[b.kind] : a.label.localeCompare(b.label);
+      });
     if (!list.length) {
-      return `<div class="map-muted">Nenhum token no mapa ainda.</div>`;
+      return `<div class="map-muted">Nenhum token ou molde no mapa ainda.</div>`;
     }
     return list
       .map((t) => {
+        if (t.kind === "template") {
+          return `
+            <button type="button" class="map-token-row${t.hiddenFromPlayers ? " is-hidden" : ""}" data-pick-token="${esc(t.id)}">
+              <span class="map-token-row-dot kind-template"></span>
+              <span class="map-token-row-name">${t.shape === "cone" ? "◤" : "◎"} ${esc(t.label)}</span>
+              <span class="map-token-row-hp">${t.radius} esp.</span>
+            </button>`;
+        }
         const v = getTokenVitals(t);
         const showNum = isGM() || (t.kind === "player" && t.refId === myCharId());
         return `
@@ -1401,17 +2176,117 @@
     });
   }
 
+  function renderTemplatePanel(t) {
+    const gm = isGM();
+    const cells = getTemplateCells(t.shape, t.x, t.y, t.radius, t.angle);
+    const count = countTargetsInCells(cells);
+
+    sidePanel.innerHTML = `
+      <div class="map-side-head">
+        <button type="button" class="small-btn" id="mapSideBackBtn">←</button>
+        <h2>${t.shape === "cone" ? "◤" : "◎"} ${esc(t.label)}</h2>
+      </div>
+      <div class="map-side-body">
+        <div class="map-side-section">
+          <div class="map-kind-line">Molde de Área Interativo • ${count} ${count === 1 ? "alvo na área" : "alvos na área"}</div>
+          <div class="map-form-grid">
+            <label class="map-field span-2">Rótulo (ex: Supernova, Winds of Watoomb)
+              <input type="text" id="mapTplLabel" class="init-input" maxlength="44" value="${esc(t.label)}" />
+            </label>
+            <label class="map-field">Formato
+              <select id="mapTplShape" class="init-input">
+                <option value="circle"${t.shape === "circle" ? " selected" : ""}>Explosão (Círculo)</option>
+                <option value="cone"${t.shape === "cone" ? " selected" : ""}>Cone (90°)</option>
+              </select>
+            </label>
+            <label class="map-field">Raio (espaços)
+              <input type="number" id="mapTplRadius" class="init-input" min="1" max="40" value="${t.radius}" />
+            </label>
+            ${
+              t.shape === "cone"
+                ? `<label class="map-field span-2">Ângulo do Cone (${t.angle}°)
+                    <input type="range" id="mapTplAngle" min="0" max="355" step="5" value="${t.angle}" class="focus-boost-slider" />
+                  </label>`
+                : ""
+            }
+          </div>
+          <button type="button" class="small-btn accent" id="mapTplSaveBtn">Aplicar no Molde</button>
+        </div>
+
+        <div class="map-side-section">
+          <div class="map-btn-grid">
+            <button type="button" class="small-btn" id="mapTplDupBtn">⧉ Duplicar (Ctrl+D)</button>
+            <button type="button" class="small-btn" id="mapTplCenterBtn">Centralizar</button>
+            ${
+              gm
+                ? `<button type="button" class="small-btn ${t.hiddenFromPlayers ? "accent" : ""}" id="mapTplHideBtn" style="grid-column:span 2;">${t.hiddenFromPlayers ? "👁 Revelar aos Jogadores" : "Ocultar dos Jogadores"}</button>`
+                : ""
+            }
+            <button type="button" class="small-btn danger" id="mapTplDelBtn" style="grid-column:span 2;">🗑 Remover Molde (Delete)</button>
+          </div>
+          <div class="map-muted">Dica: arraste o centro para mover ou arraste a alça na borda para mudar raio/direção.</div>
+        </div>
+      </div>`;
+
+    $("mapSideBackBtn").addEventListener("click", () => {
+      M.selectedId = null;
+      renderAll();
+      renderSide();
+    });
+
+    const angSlider = $("mapTplAngle");
+    if (angSlider) {
+      angSlider.addEventListener("input", () => {
+        M.tplAdjust = { id: t.id, origRadius: t.radius, origAngle: t.angle, radius: t.radius, angle: Number(angSlider.value) };
+        renderTemplatesLayer();
+        renderTokens();
+      });
+      angSlider.addEventListener("change", () => {
+        const val = Number(angSlider.value);
+        M.tplAdjust = null;
+        const before = { ...t };
+        writeToken(t.id, { angle: val });
+        pushHistory({ type: "token", id: t.id, label: `Girar ${t.label}`, before, after: { ...M.tokens[t.id] } });
+        renderSide();
+      });
+    }
+
+    $("mapTplSaveBtn").addEventListener("click", () => {
+      const before = { ...t };
+      const label = ($("mapTplLabel").value || "").trim() || t.label;
+      const shape = $("mapTplShape").value === "cone" ? "cone" : "circle";
+      const radius = clampInt($("mapTplRadius").value, 1, 40, t.radius);
+      writeToken(t.id, { label, shape, radius });
+      pushHistory({ type: "token", id: t.id, label: `Editar ${label}`, before, after: { ...M.tokens[t.id] } });
+      G.showToast("Molde atualizado.");
+      renderSide();
+    });
+
+    $("mapTplDupBtn").addEventListener("click", () => duplicateToken(t.id));
+    $("mapTplCenterBtn").addEventListener("click", () => centerOnToken(t));
+    const hideBtn = $("mapTplHideBtn");
+    if (hideBtn) {
+      hideBtn.addEventListener("click", () => {
+        const before = { ...t };
+        writeToken(t.id, { hiddenFromPlayers: !t.hiddenFromPlayers });
+        pushHistory({ type: "token", id: t.id, label: "Visibilidade", before, after: { ...M.tokens[t.id] } });
+        renderSide();
+      });
+    }
+    $("mapTplDelBtn").addEventListener("click", () => removeTokenWithUndo(t.id));
+  }
+
   function renderOverviewPanel() {
     const gm = isGM();
-    const tools = `
+    const shortcuts = `
       <div class="map-side-section">
-        <div class="gm-section-label">Ferramentas</div>
+        <div class="gm-section-label">Atalhos (estilo Owlbear)</div>
         <ul class="map-help-list">
-          <li><strong>Mover:</strong> arraste ${gm ? "qualquer token" : "o seu token"}; arraste o fundo (ou botão do meio) para navegar.</li>
-          <li><strong>Régua:</strong> distância em espaços (maior entre |dx| e |dy|).</li>
-          <li><strong>Explosão / Cone:</strong> moldes temporários com contagem de alvos.</li>
-          <li><strong>Ping:</strong> sinal pulsante visto por toda a mesa.</li>
-          ${gm ? "<li><strong>Névoa:</strong> pincel para ocultar/revelar células.</li>" : ""}
+          <li><strong>V / R / C / K / P:</strong> Mover, Régua, Explosão, Cone, Ping${gm ? " • <strong>F</strong> Névoa" : ""}.</li>
+          <li><strong>Delete / Backspace:</strong> remove o item selecionado.</li>
+          <li><strong>Ctrl+Z / Ctrl+Y:</strong> desfaz e refaz ações.</li>
+          <li><strong>Ctrl+D:</strong> duplica molde ou NPC selecionado.</li>
+          <li><strong>Espaço + arrastar:</strong> navega pelo mapa (Pan).</li>
         </ul>
       </div>`;
 
@@ -1425,33 +2300,79 @@
             <div class="gm-section-label">Seu Token</div>
             ${
               myTok
-                ? `<button type="button" class="small-btn" data-pick-token="${esc(myTok.id)}">Selecionar ${esc(myTok.label)}</button>`
+                ? `<button type="button" class="small-btn accent" data-pick-token="${esc(myTok.id)}">Selecionar ${esc(myTok.label)}</button>`
                 : `<div class="map-muted">O Mestre ainda não posicionou seu herói no mapa.</div>`
             }
           </div>
           <div class="map-side-section">
-            <div class="gm-section-label">Tokens Visíveis</div>
+            <div class="gm-section-label">Tokens &amp; Moldes Visíveis</div>
             <div class="map-token-list">${tokenListHtml()}</div>
           </div>
-          ${tools}
+          ${shortcuts}
         </div>`;
       bindTokenList();
       return;
     }
 
-    const presetMatch = AVAILABLE_MAPS.find((m) => m.id === M.map.mapId);
-    const options = AVAILABLE_MAPS.map(
-      (m) => `<option value="${esc(m.id)}"${presetMatch && presetMatch.id === m.id ? " selected" : ""}>${esc(m.name)}</option>`
-    ).join("");
+    const S = window.GrimorioScenes;
+    const allMaps = S && typeof S.getAllMaps === "function" ? S.getAllMaps() : AVAILABLE_MAPS;
+    const activeTab = ["control", "scenes", "library"].includes(M.sideTab) ? M.sideTab : "control";
 
     sidePanel.innerHTML = `
-      <div class="map-side-head"><h2>CONTROLE DO MAPA</h2></div>
-      <div class="map-side-body">
+      <div class="map-side-head"><h2>CONTROLE TÁTICO</h2></div>
+      <div class="map-side-tabs" role="tablist">
+        <button type="button" class="map-side-tab${activeTab === "control" ? " active" : ""}" data-map-side-tab="control">Mapa</button>
+        <button type="button" class="map-side-tab${activeTab === "scenes" ? " active" : ""}" data-map-side-tab="scenes">Cenas</button>
+        <button type="button" class="map-side-tab${activeTab === "library" ? " active" : ""}" data-map-side-tab="library">Biblioteca</button>
+      </div>
+      <div class="map-side-body" id="mapSideBody"></div>`;
+
+    sidePanel.querySelectorAll("[data-map-side-tab]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        M.sideTab = btn.dataset.mapSideTab;
+        renderSide();
+      });
+    });
+
+    const bodyEl = $("mapSideBody");
+
+    if (activeTab === "scenes" && S && typeof S.renderScenesTab === "function") {
+      S.renderScenesTab(bodyEl);
+      return;
+    }
+
+    if (activeTab === "library" && S && typeof S.renderLibraryTab === "function") {
+      S.renderLibraryTab(bodyEl);
+      return;
+    }
+
+    const presetMatch = allMaps.find((m) => m.id === M.map.mapId);
+    const options = allMaps
+      .map(
+        (m) =>
+          `<option value="${esc(m.id)}"${presetMatch && presetMatch.id === m.id ? " selected" : ""}>${m.isLibrary ? "★ " : ""}${esc(m.name)}</option>`
+      )
+      .join("");
+
+    const activeSceneBanner = M.map.activeSceneId
+      ? `<div class="scene-mini-banner">
+           <span>Cena ativa: <strong>${esc(M.map.activeSceneName || "Sem nome")}</strong></span>
+           <button type="button" class="small-btn accent" id="mapQuickSaveSceneBtn" title="Salvar posição dos tokens e névoa nesta cena">💾 Salvar</button>
+         </div>`
+      : "";
+
+    bodyEl.innerHTML = `
+        ${activeSceneBanner}
         <div class="map-side-section">
-          <div class="gm-section-label">Tokens</div>
+          <div class="gm-section-label">Tokens &amp; Moldes</div>
           <div class="map-btn-grid">
             <button type="button" class="small-btn accent" id="mapPlaceHeroesBtn">✦ Posicionar Heróis (Loki, Ciclope, Wanda)</button>
             <button type="button" class="small-btn" id="mapOpenBestiaryBtn">Abrir Bestiário</button>
+          </div>
+          <div class="map-shape-row">
+            <span class="map-muted">Formato:</span>
+            <button type="button" class="gm-filter-pill${M.map.tokenShape !== "circle" ? " active" : ""}" data-token-shape="square">◼ Quadrado</button>
+            <button type="button" class="gm-filter-pill${M.map.tokenShape === "circle" ? " active" : ""}" data-token-shape="circle">● Circular</button>
           </div>
           <div class="map-token-list">${tokenListHtml()}</div>
         </div>
@@ -1466,8 +2387,8 @@
             <label class="map-field span-2">Nome
               <input type="text" id="mapNameInput" class="init-input" maxlength="60" value="${esc(M.map.name)}" />
             </label>
-            <label class="map-field span-2">Imagem (./mapas/…)
-              <input type="text" id="mapImageInput" class="init-input" maxlength="240" placeholder="./mapas/minha-arena.jpg (vazio = procedural)" value="${esc(M.map.imageUrl)}" />
+            <label class="map-field span-2">Link HTTPS ou caminho (./mapas/…)
+              <input type="text" id="mapImageInput" class="init-input" maxlength="500" placeholder="https://... ou ./mapas/arena.jpg" value="${esc(M.map.imageUrl)}" />
             </label>
             <label class="map-field">Colunas
               <input type="number" id="mapColsInput" class="init-input" min="5" max="60" value="${M.map.cols}" />
@@ -1479,7 +2400,10 @@
               <input type="text" id="mapScaleInput" class="init-input" maxlength="40" value="${esc(M.map.scaleNote)}" />
             </label>
           </div>
-          <button type="button" class="small-btn accent" id="mapApplyBtn">Aplicar Mapa</button>
+          <div class="map-btn-grid">
+            <button type="button" class="small-btn accent" id="mapApplyBtn">Aplicar Mapa</button>
+            <button type="button" class="small-btn" id="mapSaveToLibBtn" title="Guardar este link na Biblioteca de Mapas">+ Salvar Link</button>
+          </div>
         </div>
 
         <div class="map-side-section">
@@ -1491,51 +2415,74 @@
             <button type="button" class="small-btn" id="mapFogCoverAllBtn">Cobrir Tudo</button>
           </div>
         </div>
-        ${tools}
-      </div>`;
+        ${shortcuts}`;
 
     bindTokenList();
 
+    bodyEl.querySelectorAll("[data-token-shape]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const shape = btn.dataset.tokenShape === "circle" ? "circle" : "square";
+        if (shape === M.map.tokenShape) return;
+        writeMap({ tokenShape: shape });
+        G.showToast(shape === "square" ? "Tokens alterados para formato Quadrado." : "Tokens alterados para formato Circular.");
+        renderSide();
+      });
+    });
+
+    const quickSaveBtn = $("mapQuickSaveSceneBtn");
+    if (quickSaveBtn && S && typeof S.saveCurrentToActiveScene === "function") {
+      quickSaveBtn.addEventListener("click", () => S.saveCurrentToActiveScene());
+    }
+
     const preset = $("mapPresetSelect");
     preset.addEventListener("change", () => {
-      const m = AVAILABLE_MAPS.find((x) => x.id === preset.value);
+      const m = allMaps.find((x) => x.id === preset.value);
       if (!m) return;
       $("mapNameInput").value = m.name;
       $("mapImageInput").value = m.imageUrl;
       $("mapColsInput").value = m.cols;
       $("mapRowsInput").value = m.rows;
+      if (m.scaleNote) $("mapScaleInput").value = m.scaleNote;
     });
 
     $("mapApplyBtn").addEventListener("click", () => {
-      const imageUrl = sanitizeAssetPath($("mapImageInput").value);
-      const cols = clampInt($("mapColsInput").value, 5, 60, 20);
-      const rows = clampInt($("mapRowsInput").value, 5, 60, 14);
-      const fogHidden = M.map.fogHidden.filter((k) => {
-        const [x, y] = k.split(",").map(Number);
-        return x < cols && y < rows;
-      });
-      if (imageUrl) delete M.imageStatus[imageUrl]; // permite testar de novo após adicionar o arquivo
-      M.fitted = false;
-      writeMap({
+      const rawImg = ($("mapImageInput").value || "").trim();
+      if (/^(data|blob|javascript):/i.test(rawImg)) {
+        G.showToast("Base64 não é permitido. Use um link https://... ou ./mapas/...");
+        return;
+      }
+      applyMapPatch({
         mapId: preset.value,
         name: ($("mapNameInput").value || "").trim() || "Mapa sem nome",
-        imageUrl,
-        cols,
-        rows,
-        scaleNote: ($("mapScaleInput").value || "").trim(),
-        fogHidden
+        imageUrl: sanitizeAssetPath(rawImg),
+        cols: clampInt($("mapColsInput").value, 5, 60, 20),
+        rows: clampInt($("mapRowsInput").value, 5, 60, 14),
+        scaleNote: ($("mapScaleInput").value || "").trim()
       });
-      // Reposiciona tokens que ficaram fora do novo grid
-      Object.values(M.tokens).forEach((t) => {
-        if (t.x + t.size > cols || t.y + t.size > rows) {
-          writeToken(t.id, { x: Math.max(0, Math.min(t.x, cols - t.size)), y: Math.max(0, Math.min(t.y, rows - t.size)) });
-        }
-      });
-      fitToViewport();
-      G.logSessionEvent("system", `Mestre trocou o mapa para "${M.map.name}" (${cols} × ${rows})`, "Mesa Tática", "Mestre");
-      G.showToast("Mapa atualizado para toda a mesa.");
-      renderSide();
     });
+
+    const saveToLibBtn = $("mapSaveToLibBtn");
+    if (saveToLibBtn && S && typeof S.saveMapToLibrary === "function") {
+      saveToLibBtn.addEventListener("click", () => {
+        const rawImg = ($("mapImageInput").value || "").trim();
+        if (/^(data|blob|javascript):/i.test(rawImg)) {
+          G.showToast("Base64 não é permitido. Use um link https://... ou ./mapas/...");
+          return;
+        }
+        const cleanUrl = sanitizeAssetPath(rawImg);
+        if (!cleanUrl) {
+          G.showToast("Informe um link https://... ou caminho ./mapas/... para salvar na Biblioteca.");
+          return;
+        }
+        S.saveMapToLibrary({
+          name: ($("mapNameInput").value || "").trim() || "Mapa Salvo",
+          imageUrl: cleanUrl,
+          cols: clampInt($("mapColsInput").value, 5, 60, 20),
+          rows: clampInt($("mapRowsInput").value, 5, 60, 14),
+          scaleNote: ($("mapScaleInput").value || "").trim() || "1 espaço ≈ 2 m"
+        });
+      });
+    }
 
     $("mapPlaceHeroesBtn").addEventListener("click", placeHeroes);
     $("mapOpenBestiaryBtn").addEventListener("click", () => {
@@ -1552,11 +2499,17 @@
       setTool("fog");
       renderSide();
     });
-    $("mapFogRevealAllBtn").addEventListener("click", () => writeMap({ fogHidden: [] }));
+    $("mapFogRevealAllBtn").addEventListener("click", () => {
+      const before = [...M.map.fogHidden];
+      writeMap({ fogHidden: [] });
+      pushHistory({ type: "fog", label: "Revelar Névoa", before, after: [] });
+    });
     $("mapFogCoverAllBtn").addEventListener("click", () => {
+      const before = [...M.map.fogHidden];
       const all = [];
       for (let x = 0; x < M.map.cols; x++) for (let y = 0; y < M.map.rows; y++) all.push(cellKey(x, y));
       writeMap({ fogEnabled: true, fogHidden: all });
+      pushHistory({ type: "fog", label: "Cobrir Névoa", before, after: all });
       renderSide();
     });
   }
@@ -1583,23 +2536,19 @@
       <div class="map-side-body">
         <div class="map-side-section">
           <div class="map-kind-line">${t.kind === "player" ? "Herói" : esc(t.npcType || "NPC")} • ${t.size}×${t.size}</div>
-          ${
-            isMine
-              ? vitalsBlockHtml()
-              : `<div class="gm-stat-row"><span>ESTADO</span><strong data-live="public-health">—</strong></div>`
-          }
+          ${isMine ? vitalsBlockHtml() : `<div class="gm-stat-row"><span>ESTADO</span><strong data-live="public-health">—</strong></div>`}
           <div class="gm-cond-badges" data-live="conds"></div>
         </div>
         ${
           isMine
             ? `<div class="map-side-section"><button type="button" class="small-btn accent" id="mapOpenMySheetBtn">Abrir Minha Ficha</button>
-               <div class="map-muted">Arraste seu token para movê-lo. A posição é salva ao soltar.</div></div>`
+               <div class="map-muted">Arraste seu token para movê-lo. A posição é salva ao soltar (Ctrl+Z desfaz).</div></div>`
             : ""
         }
       </div>`;
     $("mapSideBackBtn").addEventListener("click", () => {
       M.selectedId = null;
-      renderTokens();
+      renderAll();
       renderSide();
     });
     const sheetBtn = $("mapOpenMySheetBtn");
@@ -1667,15 +2616,15 @@
                     <input type="number" id="mapTkDrF" class="init-input" min="0" value="${t.drFocus}" />
                   </label>`
             }
-            <label class="map-field span-2">Imagem do token (./tokens/…)
-              <input type="text" id="mapTkImg" class="init-input" maxlength="240" placeholder="${isHero ? "vazio = retrato da ficha" : "./tokens/capanga.png"}" value="${esc(t.imageUrl)}" />
+            <label class="map-field span-2">Link da imagem do token (https://... ou ./tokens/…)
+              <input type="text" id="mapTkImg" class="init-input" maxlength="500" placeholder="${isHero ? "vazio = link salvo na ficha / retrato" : "https://... ou ./tokens/capanga.png"}" value="${esc(isHero ? (G.charStates[t.refId].tokenUrl || t.imageUrl) : t.imageUrl)}" />
             </label>
           </div>
           <button type="button" class="small-btn accent" id="mapTkSaveBtn">Salvar Alterações</button>
         </div>
 
         <div class="map-side-section">
-          <div class="gm-section-label">Tamanho & Visibilidade</div>
+          <div class="gm-section-label">Tamanho &amp; Visibilidade</div>
           <div class="map-size-row">
             ${[1, 2, 3]
               .map((s) => `<button type="button" class="gm-filter-pill${t.size === s ? " active" : ""}" data-tk-size="${s}">${s}×${s}</button>`)
@@ -1689,16 +2638,16 @@
         <div class="map-side-section">
           <div class="map-btn-grid">
             ${tpl ? `<button type="button" class="small-btn accent" id="mapTkAttackBtn">🎲 Rolar Ataque d616</button>` : ""}
-            ${isHero ? `<button type="button" class="small-btn" id="mapTkSheetBtn">Abrir Ficha</button>` : ""}
+            ${isHero ? `<button type="button" class="small-btn" id="mapTkSheetBtn">Abrir Ficha</button>` : `<button type="button" class="small-btn" id="mapTkDupBtn">⧉ Duplicar</button>`}
             <button type="button" class="small-btn" id="mapTkCenterBtn">Centralizar</button>
-            <button type="button" class="small-btn danger" id="mapTkRemoveBtn">Remover do Mapa</button>
+            <button type="button" class="small-btn danger" id="mapTkRemoveBtn">🗑 Remover (Del)</button>
           </div>
         </div>
       </div>`;
 
     $("mapSideBackBtn").addEventListener("click", () => {
       M.selectedId = null;
-      renderTokens();
+      renderAll();
       renderSide();
     });
 
@@ -1721,23 +2670,28 @@
       if (isHero) {
         const c = G.charStates[t.refId];
         const def = G.CHARACTERS[t.refId];
-        const changed = c.saude !== hp || c.saudeMax !== hpMax || c.focus !== focus || c.focusMax !== focusMax;
+        const vitalsChanged = c.saude !== hp || c.saudeMax !== hpMax || c.focus !== focus || c.focusMax !== focusMax;
+        const urlChanged = (c.tokenUrl || "") !== imageUrl;
         c.saudeMax = hpMax;
         c.focusMax = focusMax;
         c.saude = hp;
         c.focus = focus;
-        if (changed) {
+        c.tokenUrl = imageUrl;
+        if (vitalsChanged) {
           G.logSessionEvent(
             "vital",
             `Mestre ajustou ${def.fullName}: Saúde ${hp}/${hpMax} • Focus ${focus}/${focusMax}`,
             "Ajuste pela Mesa Tática",
             "Mestre"
           );
+        }
+        if (vitalsChanged || urlChanged) {
           G.syncCharUI(t.refId, true);
         }
         if (imageUrl !== t.imageUrl) writeToken(t.id, { imageUrl });
         else renderAll();
       } else {
+        const before = { ...t };
         const label = ($("mapTkLabel").value || "").trim() || t.label;
         const patch = {
           label,
@@ -1751,6 +2705,7 @@
         };
         patch.conditions = computeConditions({ hp, hpMax, focus, focusMax });
         writeToken(t.id, patch);
+        pushHistory({ type: "token", id: t.id, label: `Editar ${label}`, before, after: { ...M.tokens[t.id] } });
         if (label !== t.label) renameInitiative(t.initId, label);
       }
       G.showToast("Token atualizado.");
@@ -1761,16 +2716,20 @@
       btn.addEventListener("click", () => {
         const size = Number(btn.dataset.tkSize);
         if (size === t.size) return;
+        const before = { ...t };
         const x = Math.max(0, Math.min(t.x, M.map.cols - size));
         const y = Math.max(0, Math.min(t.y, M.map.rows - size));
         writeToken(t.id, { size, x, y });
+        pushHistory({ type: "token", id: t.id, label: `Tamanho ${t.label}`, before, after: { ...M.tokens[t.id] } });
         renderSide();
       });
     });
 
     $("mapTkHideBtn").addEventListener("click", () => {
+      const before = { ...t };
       const hidden = !t.hiddenFromPlayers;
       writeToken(t.id, { hiddenFromPlayers: hidden });
+      pushHistory({ type: "token", id: t.id, label: "Visibilidade", before, after: { ...M.tokens[t.id] } });
       G.showToast(hidden ? `${t.label} agora está oculto dos jogadores.` : `${t.label} foi revelado aos jogadores.`);
       renderSide();
     });
@@ -1779,13 +2738,10 @@
     if (atkBtn && tpl) atkBtn.addEventListener("click", () => B.openAttackModal(tpl, t.id));
     const sheetBtn = $("mapTkSheetBtn");
     if (sheetBtn) sheetBtn.addEventListener("click", () => G.openCharacterSheet(t.refId));
+    const dupBtn = $("mapTkDupBtn");
+    if (dupBtn) dupBtn.addEventListener("click", () => duplicateToken(t.id));
     $("mapTkCenterBtn").addEventListener("click", () => centerOnToken(t));
-    $("mapTkRemoveBtn").addEventListener("click", () => {
-      if (!window.confirm(`Remover "${t.label}" do mapa?`)) return;
-      if (t.kind === "npc" && t.initId) removeInitiative(t.initId);
-      deleteToken(t.id);
-      G.showToast(`${t.label} removido do mapa.`);
-    });
+    $("mapTkRemoveBtn").addEventListener("click", () => removeTokenWithUndo(t.id));
   }
 
   function renameInitiative(initId, label) {
@@ -1812,7 +2768,7 @@
   function getTargetOptions(excludeId) {
     const B = window.GrimorioBestiary;
     return Object.values(M.tokens)
-      .filter((t) => t.id !== excludeId)
+      .filter((t) => t.kind !== "template" && t.id !== excludeId)
       .map((t) => {
         const v = getTokenVitals(t);
         let defenses = null;
@@ -1831,11 +2787,194 @@
   }
 
   /* ------------------------------------------------------------------------
+     18b. GANCHOS PARA CENAS & BIBLIOTECA DE MAPAS (js/scenes.js)
+     ------------------------------------------------------------------------ */
+  function applyMapPatch(patch) {
+    const cols = clampInt(patch.cols != null ? patch.cols : M.map.cols, 5, 60, 20);
+    const rows = clampInt(patch.rows != null ? patch.rows : M.map.rows, 5, 60, 14);
+    const imageUrl = patch.imageUrl != null ? sanitizeAssetPath(patch.imageUrl) : M.map.imageUrl;
+    const fogHidden = (Array.isArray(patch.fogHidden) ? patch.fogHidden : M.map.fogHidden).filter((k) => {
+      const [x, y] = k.split(",").map(Number);
+      return x < cols && y < rows;
+    });
+    if (imageUrl) delete M.imageStatus[imageUrl];
+    M.fitted = false;
+    writeMap({
+      mapId: patch.mapId != null ? patch.mapId : M.map.mapId,
+      name: patch.name != null ? patch.name : M.map.name,
+      imageUrl,
+      cols,
+      rows,
+      scaleNote: patch.scaleNote != null ? patch.scaleNote : M.map.scaleNote,
+      fogEnabled: patch.fogEnabled != null ? Boolean(patch.fogEnabled) : M.map.fogEnabled,
+      fogHidden,
+      activeSceneId: patch.activeSceneId != null ? patch.activeSceneId : M.map.activeSceneId,
+      activeSceneName: patch.activeSceneName != null ? patch.activeSceneName : M.map.activeSceneName
+    });
+    Object.values(M.tokens).forEach((t) => {
+      if (t.x + t.size > cols || t.y + t.size > rows) {
+        writeToken(t.id, { x: Math.max(0, Math.min(t.x, cols - t.size)), y: Math.max(0, Math.min(t.y, rows - t.size)) });
+      }
+    });
+    fitToViewport();
+    G.logSessionEvent("system", `Mestre trocou o mapa para "${M.map.name}" (${cols} × ${rows})`, "Mesa Tática", "Mestre");
+    G.showToast("Mapa atualizado para toda a mesa.");
+    renderSide();
+  }
+
+  function getTokensSnapshot() {
+    return Object.values(M.tokens).map((t) => ({
+      id: t.id,
+      label: t.label,
+      kind: t.kind,
+      refId: t.refId,
+      npcType: t.npcType,
+      rank: t.rank,
+      x: t.x,
+      y: t.y,
+      size: t.size,
+      hp: t.hp,
+      hpMax: t.hpMax,
+      focus: t.focus,
+      focusMax: t.focusMax,
+      drHealth: t.drHealth,
+      drFocus: t.drFocus,
+      hiddenFromPlayers: t.hiddenFromPlayers,
+      conditions: Array.isArray(t.conditions) ? [...t.conditions] : [],
+      imageUrl: t.imageUrl,
+      initId: t.initId,
+      shape: t.shape,
+      radius: t.radius,
+      angle: t.angle,
+      createdBy: t.createdBy
+    }));
+  }
+
+  function buildDefaultHeroesSnapshot(cols, rows) {
+    return G.CHARACTER_IDS.map((charId, idx) => {
+      const def = G.CHARACTERS[charId];
+      const c = G.charStates[charId];
+      return {
+        id: `hero_${charId}`,
+        label: def.fullName,
+        kind: "player",
+        refId: charId,
+        npcType: "Herói",
+        rank: c.rank,
+        x: Math.min(Math.max(0, cols - 1), 1),
+        y: Math.min(Math.max(0, rows - 1), 2 + idx * 2),
+        size: 1,
+        hp: c.saude,
+        hpMax: c.saudeMax,
+        focus: c.focus,
+        focusMax: c.focusMax,
+        drHealth: num(def.damageReduction && def.damageReduction.health, 0),
+        drFocus: num(def.damageReduction && def.damageReduction.focus, 0),
+        hiddenFromPlayers: false,
+        conditions: [],
+        imageUrl: sanitizeAssetPath(c.tokenUrl || ""),
+        initId: `init_${charId}`,
+        shape: "circle",
+        radius: 6,
+        angle: 0,
+        createdBy: "Mestre"
+      };
+    });
+  }
+
+  // Carrega uma cena completa (mapa + névoa + tokens) usando 1 único writeBatch no Firestore
+  async function loadSceneToBoard(scene) {
+    if (!isGM() || !scene) return;
+    const cols = clampInt(scene.cols, 5, 60, 20);
+    const rows = clampInt(scene.rows, 5, 60, 14);
+    const imageUrl = sanitizeAssetPath(scene.imageUrl);
+    if (imageUrl) delete M.imageStatus[imageUrl];
+
+    const fogHidden = (Array.isArray(scene.fogHidden) ? scene.fogHidden : []).filter((k) => {
+      const [x, y] = k.split(",").map(Number);
+      return x < cols && y < rows;
+    });
+
+    const nextTokensArr = Array.isArray(scene.tokens) ? scene.tokens : [];
+    const oldIds = Object.keys(M.tokens);
+    const nextMap = {};
+    nextTokensArr.forEach((raw) => {
+      if (!raw || !raw.id) return;
+      const clean = normalizeToken(raw.id, {
+        ...raw,
+        x: Math.max(0, Math.min(num(raw.x, 0), cols - (num(raw.size, 1) || 1))),
+        y: Math.max(0, Math.min(num(raw.y, 0), rows - (num(raw.size, 1) || 1))),
+        updatedAt: Date.now()
+      });
+      nextMap[clean.id] = clean;
+    });
+
+    const mapPatch = {
+      mapId: scene.mapId || "custom",
+      name: scene.mapName || scene.name || "Cena",
+      imageUrl,
+      cols,
+      rows,
+      scaleNote: scene.scaleNote || "1 espaço ≈ 2 m",
+      fogEnabled: Boolean(scene.fogEnabled),
+      fogHidden,
+      activeSceneId: scene.id,
+      activeSceneName: scene.name,
+      updatedAt: Date.now()
+    };
+
+    // Atualiza imediatamente na tela local
+    M.selectedId = null;
+    M.undoStack.length = 0;
+    M.redoStack.length = 0;
+    M.fitted = false;
+    M.map = normalizeMap({ ...M.map, ...mapPatch });
+    rebuildFogSet();
+    M.tokens = nextMap;
+    renderAll();
+    fitToViewport();
+    renderSide();
+
+    if (cloudOn()) {
+      try {
+        const fs = G.cloud.fs;
+        const batch = fs.writeBatch(G.cloud.db);
+        batch.set(G.getCloudDoc("battle_maps", "current"), mapPatch, { merge: true });
+
+        oldIds.forEach((id) => {
+          if (!nextMap[id]) {
+            batch.delete(G.getCloudDoc("map_tokens", id));
+          }
+        });
+        Object.values(nextMap).forEach((t) => {
+          const { id, ...data } = t;
+          batch.set(G.getCloudDoc("map_tokens", id), { ...data, updatedAt: Date.now() });
+        });
+
+        await batch.commit();
+        M.stats.mapWrites += 1;
+      } catch (err) {
+        console.error("Mesa Tática: erro ao ativar cena em lote:", err);
+        G.showToast("Erro ao sincronizar cena na nuvem.");
+      }
+    }
+
+    sfx("spotlight");
+    G.logSessionEvent(
+      "system",
+      `Mestre ativou a cena "${scene.name}" (${cols} × ${rows})`,
+      `Mapa: ${mapPatch.name} • ${Object.keys(nextMap).length} token(s)`,
+      "Mestre"
+    );
+  }
+
+  /* ------------------------------------------------------------------------
      19. EVENTOS DO NÚCLEO
      ------------------------------------------------------------------------ */
   document.addEventListener("grimorio:cloud-ready", attachListeners);
   document.addEventListener("grimorio:char-sync", () => {
     renderTokens();
+    renderQuickBar();
     refreshSideLive();
   });
   document.addEventListener("grimorio:initiative", () => {
@@ -1847,9 +2986,12 @@
     if (view !== "map") {
       M.pointers.clear();
       M.drag = null;
+      M.tplAdjust = null;
+      M.tplDraft = null;
       M.pan = null;
       M.pinch = null;
       M.fogPaint = null;
+      M.spaceHeld = false;
       return;
     }
     if (!isGM() && M.tool === "fog") setTool("move");
@@ -1865,7 +3007,7 @@
   });
 
   /* ------------------------------------------------------------------------
-     20. API PÚBLICA (usada pelo Bestiário)
+     20. API PÚBLICA
      ------------------------------------------------------------------------ */
   window.GrimorioMap = {
     AVAILABLE_MAPS,
@@ -1873,7 +3015,26 @@
     applyVitalDelta,
     getTargetOptions,
     getToken: (id) => (M.tokens[id] ? { ...M.tokens[id] } : null),
+    getMapState: () => ({ ...M.map, fogHidden: [...M.map.fogHidden] }),
+    getTokensSnapshot,
+    buildDefaultHeroesSnapshot,
+    applyMapPatch,
+    loadSceneToBoard,
+    setSideTab: (tab) => {
+      M.sideTab = tab;
+      M.selectedId = null;
+      renderAll();
+      renderSide();
+    },
+    refreshSide: () => renderSideIfIdle(),
     placeHeroes,
+    projectPowerOnGrid,
+    clearPowerOverlay: () => {
+      M.powerOverlay = null;
+      renderOverlay();
+    },
+    performUndo,
+    performRedo,
     getWriteStats: () => ({ ...M.stats })
   };
 
