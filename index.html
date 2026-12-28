@@ -14,13 +14,16 @@
   />
   <!-- OptimusPrinceps via CDN (fallback automático caso não haja .ttf local) -->
   <link href="https://fonts.cdnfonts.com/css/optimus-princeps" rel="stylesheet" />
-  <link rel="stylesheet" href="./style.css?v=ux9" />
-  <link rel="stylesheet" href="./css/tactical.css?v=ux9" />
-  <link rel="stylesheet" href="./css/board.css?v=ux9" />
-  <link rel="stylesheet" href="./css/redesign.css?v=ux9" />
-  <link rel="stylesheet" href="./css/shell_overhaul.css?v=ux9" />
+  <link rel="stylesheet" href="./style.css?v=ux12" />
+  <link rel="stylesheet" href="./css/tactical.css?v=ux12" />
+  <link rel="stylesheet" href="./css/board.css?v=ux12" />
+  <link rel="stylesheet" href="./css/redesign.css?v=ux12" />
+  <link rel="stylesheet" href="./css/shell_overhaul.css?v=ux12" />
 </head>
 <body>
+  <!-- FUNDO DINÂMICO DE HQs (INCURSÃO DE PLANETAS, NAVES E ENERGIA DOS HERÓIS) -->
+  <canvas id="comicsBgCanvas" class="comics-bg-canvas" aria-hidden="true"></canvas>
+
   <!-- ========================================================================
        BARRA DE NAVEGAÇÃO ÚNICA (PC & MOBILE — ZERO BOTÕES DUPLICADOS)
        ======================================================================== -->
@@ -63,13 +66,23 @@
       <!-- ÁUDIO, SFX E SESSÃO UNIFICADOS -->
       <div class="top-utility-dock shell-util-inline">
         <div class="bgm-pill view-hidden" id="bgmBar" title="Trilha Sonora Sincronizada da Mesa">
-          <button type="button" class="bgm-icon-btn" id="bgmMuteBtn" aria-label="Silenciar trilha">♪</button>
+          <button type="button" class="bgm-icon-btn" id="bgmMuteBtn" aria-label="Silenciar trilha">
+            <svg class="ui-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M6 12V4l7-1.5v8"/><circle cx="4.5" cy="12" r="1.5"/><circle cx="11.5" cy="10.5" r="1.5"/></svg>
+          </button>
           <span class="bgm-label" id="bgmBarLabel">Trilha</span>
           <input type="range" class="bgm-slider" id="bgmVolSlider" min="0" max="100" value="35" aria-label="Volume local da trilha" />
           <button type="button" class="bgm-stop-btn view-hidden" id="bgmStopGmBtn" title="Parar trilha para todos">■</button>
         </div>
+        <button type="button" class="sfx-pill" id="shellSearchBtn" title="Busca Rápida Global (Ctrl+K)">
+          <svg class="ui-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/></svg>
+          <span class="sfx-lbl">Ctrl+K</span>
+        </button>
+        <button type="button" class="sfx-pill bg-motion-pill" id="bgMotionToggleBtn" aria-pressed="true" title="Fundo animado (Incursão / Multiverso)">
+          <svg class="ui-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="6.2" cy="8" r="3.6"/><circle cx="10.2" cy="8" r="3.2" stroke-dasharray="2 1.5"/></svg>
+          <span class="sfx-lbl">Fundo</span>
+        </button>
         <button type="button" class="sfx-pill" id="sfxToggleBtn" aria-pressed="true" title="Efeitos sonoros (clique para alternar)">
-          <span class="sfx-ico" aria-hidden="true">♪</span>
+          <svg class="ui-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2.5 6.2h2.6L8.8 3v10L5.1 9.8H2.5z"/><path d="M11 5.5a3.5 3.5 0 0 1 0 5"/></svg>
           <span class="sfx-lbl">Som</span>
         </button>
         <div class="session-pill view-hidden" id="sessionPill">
@@ -89,40 +102,27 @@
       <section class="login-stage" id="loginStage" aria-label="Login do Grimório RPG">
         <div class="login-hero">
           <div>
-            <div class="menu-eyebrow">MESA INTERATIVA ONLINE • TEMPO REAL</div>
-            <h1 class="login-hero-title">GRIMÓRIO DE<br />PERSONAGENS</h1>
+            <div class="login-kicker">Marvel Multiverse RPG</div>
+            <h1 class="login-hero-title">Guerras Secretas</h1>
             <p class="login-hero-desc">
-              Acesse sua ficha interativa ou abra o Escudo do Mestre. Todas as rolagens 3d6,
-              cálculos automáticos de dano (d616), gastos de Saúde/Focus, poderes e Concentração são transmitidos ao vivo.
+              Fichas, rolagens d616, mesa tática e compêndio sincronizados em tempo real.
             </p>
-            <div class="login-feature-list">
-              <div class="login-feature-item">
-                <span>✦</span>
-                <span><strong>Jogadores:</strong> acessam diretamente sua própria ficha com rolador 3d6, dano automático, reservatórios vivos e Concentração.</span>
-              </div>
-              <div class="login-feature-item">
-                <span>⚔</span>
-                <span><strong>Mestre:</strong> visualiza todas as fichas, vê quem está online agora, acompanha o Feed de ataques/danos ao vivo e edita recursos em tempo real.</span>
-              </div>
-            </div>
           </div>
 
           <div class="login-conn-box">
             <div class="login-conn-top">
               <span class="conn-pill" id="loginConnBadge">
                 <span class="conn-dot local" id="loginConnDot"></span>
-                <span id="loginConnText">Conectando à sala em tempo real...</span>
+                <span id="loginConnText">Conectando...</span>
               </span>
-              <span style="color: var(--text-muted); font-size: 10.5px;">SALA COMPARTILHADA</span>
             </div>
-            <div class="login-uid-line" id="loginUserIdDisplay">ID da Sessão: aguardando autenticação...</div>
+            <div class="login-uid-line" id="loginUserIdDisplay">Aguardando sessão...</div>
           </div>
         </div>
 
         <form class="login-panel" id="loginForm" novalidate>
           <div>
-            <div class="menu-eyebrow" style="margin-bottom: 4px;">AUTENTICAÇÃO DA MESA</div>
-            <h2 class="login-panel-title">ESCOLHA SEU ACESSO</h2>
+            <h2 class="login-panel-title">Entrar na mesa</h2>
           </div>
 
           <div class="login-roles-grid" id="loginRolesGrid">
@@ -174,7 +174,7 @@
           <div class="login-error-msg" id="loginErrorMsg" role="alert"></div>
 
           <button type="submit" class="login-submit-btn" id="loginSubmitBtn">
-            ENTRAR NA MESA ✦
+            Entrar
           </button>
         </form>
       </section>
@@ -185,8 +185,8 @@
       <section class="menu-stage view-hidden" id="menuStage" aria-label="Menu Principal de Fichas">
         <header class="menu-header">
           <div>
-            <div class="menu-eyebrow" id="menuEyebrow">SISTEMA DE FICHAS INTERATIVAS</div>
-            <h1 class="menu-title">GRIMÓRIO DE PERSONAGENS</h1>
+            <div class="menu-eyebrow" id="menuEyebrow"></div>
+            <h1 class="menu-title">Heróis</h1>
           </div>
           <div class="menu-header-actions">
             <div class="menu-status-pill">
@@ -277,18 +277,26 @@
                 </button>
                 <span class="trait-star" aria-hidden="true">✦</span>
                 <button type="button" class="trait-btn init-roll-chip" id="sheetRollInitBtn" title="Rolar Iniciativa d616 + Vigilância e entrar na fila de combate">
-                  <span>⚡ INICIATIVA</span>
+                  <span>Iniciativa</span>
                 </button>
                 <span class="trait-star" aria-hidden="true">✦</span>
                 <button type="button" class="trait-btn karma-chip" id="sheetKarmaBtn" title="Gerenciar Karma (Edge, Recuperação e Atividades de Sede)">
-                  <span>✦ KARMA: <strong id="sheetKarmaVal">4</strong></span>
+                  <span>Karma <strong id="sheetKarmaVal">4</strong></span>
+                </button>
+                <button type="button" class="trait-btn" id="sheetRestBtn" title="Descanso Curto ou Longo (Restaurar Saúde, Focus e Karma)">
+                  <span>Descanso</span>
                 </button>
                 <button type="button" class="trait-btn gm-token-chip view-hidden" id="sheetGmTokenBtn" title="Configurar link da imagem do token deste personagem no Grid (Exclusivo do Mestre)">
-                  <span>◼ TOKEN</span>
+                  <span>Token</span>
                 </button>
                 <button type="button" class="trait-btn view-hidden" id="sheetEditHeroBtn" title="Editar identidade, atributos e poderes deste herói customizado">
-                  <span>✎ EDITAR HERÓI</span>
+                  <span>Editar</span>
                 </button>
+                <div class="sheet-action-bar" id="sheetActionBar" aria-label="Ações usadas no turno (reseta ao virar o turno)">
+                  <button type="button" class="act-slot-btn" data-act-slot="standard" title="Marcar Ação Padrão usada neste turno">Padrão</button>
+                  <button type="button" class="act-slot-btn" data-act-slot="move" title="Marcar Ação de Movimento usada neste turno">Mov.</button>
+                  <button type="button" class="act-slot-btn" data-act-slot="reaction" title="Marcar Reação usada nesta rodada">Reação</button>
+                </div>
                 <div class="sheet-cond-bar" id="sheetCondBar"></div>
 
                 <!-- CARD FLUTUANTE DE TRAÇOS / RÓTULOS -->
@@ -373,10 +381,10 @@
 
             <section class="powers-box" aria-label="Lista de Habilidades">
               <div class="powers-header powers-header-modular">
-                <span>HABILIDADES</span>
+                <span>Habilidades</span>
                 <div class="powers-header-tools">
                   <button type="button" class="pwr-head-btn is-accent" id="sheetAddPowerBtn" title="Adicionar poderes do Compêndio">+ Compêndio</button>
-                  <button type="button" class="pwr-head-btn" id="sheetEditPowersBtn" title="Reordenar ou remover poderes da ficha">✎ Organizar</button>
+                  <button type="button" class="pwr-head-btn" id="sheetEditPowersBtn" title="Reordenar ou remover poderes da ficha">Organizar</button>
                 </div>
               </div>
               <div class="powers-scroll" id="powersContainer"></div>
@@ -391,8 +399,8 @@
       <section class="gm-stage view-hidden" id="gmStage" aria-label="Escudo do Mestre">
         <header class="gm-header">
           <div>
-            <div class="menu-eyebrow">CONTROLE DA CAMPANHA • AO VIVO</div>
-            <h1 class="gm-title">ESCUDO DO MESTRE</h1>
+            <div class="menu-eyebrow"></div>
+            <h1 class="gm-title">Mestre</h1>
           </div>
 
           <div class="gm-header-controls">
@@ -401,18 +409,20 @@
               <span id="gmConnText">OFFLINE</span>
             </div>
             <div class="gm-round-widget">
-              <span>RODADA</span>
+              <span>Rodada</span>
               <button type="button" id="gmRoundMinus" aria-label="Rodada anterior">−</button>
               <strong id="gmRoundNum" style="min-width: 18px; text-align: center;">1</strong>
               <button type="button" id="gmRoundPlus" aria-label="Próxima rodada">+</button>
             </div>
-            <button type="button" class="menu-logout-btn" id="gmPrevTurnBtn" title="Voltar ao turno anterior">◂ Ant.</button>
-            <button type="button" class="menu-gm-btn" id="gmNextTurnBtn">Próximo Turno ▸</button>
-            <button type="button" class="menu-gm-btn map-nav-btn" id="gmOpenMapBtn">▦ Mesa Tática</button>
-            <button type="button" class="menu-gm-btn map-nav-btn" id="gmOpenBoardBtn">▤ Mural</button>
-            <button type="button" class="menu-gm-btn map-nav-btn" id="gmOpenCompendiumBtn">📖 Compêndio</button>
-            <button type="button" class="menu-gm-btn map-nav-btn" id="gmOpenCampaignBtn">🏛 Campanha</button>
-            <button type="button" class="menu-gm-btn map-nav-btn" id="gmTeamManeuverBtn">🤝 Equipe</button>
+            <button type="button" class="menu-logout-btn" id="gmPrevTurnBtn" title="Voltar ao turno anterior">Anterior</button>
+            <button type="button" class="menu-gm-btn" id="gmNextTurnBtn">Próximo Turno</button>
+            <button type="button" class="menu-gm-btn map-nav-btn" id="gmOpenMapBtn">Mesa Tática</button>
+            <button type="button" class="menu-gm-btn map-nav-btn" id="gmOpenBoardBtn">Mural</button>
+            <button type="button" class="menu-gm-btn map-nav-btn" id="gmOpenCompendiumBtn">Compêndio</button>
+            <button type="button" class="menu-gm-btn map-nav-btn" id="gmOpenCampaignBtn">Campanha</button>
+            <button type="button" class="menu-gm-btn map-nav-btn" id="gmTeamManeuverBtn">Manobras</button>
+            <button type="button" class="menu-logout-btn" id="gmSplashBtn" title="Exibir capa cinematográfica de Nova Cena / Edição para todos">Vinheta</button>
+            <button type="button" class="menu-logout-btn" id="gmGroupRestBtn" title="Aplicar Descanso Curto ou Longo na equipe">Descanso</button>
             <button type="button" class="menu-logout-btn" id="gmBackToMenuBtn">Ver Fichas</button>
             <button type="button" class="menu-logout-btn" id="gmLogoutBtn">Sair</button>
           </div>
@@ -456,7 +466,7 @@
             <div class="gm-panel-body" id="gmFeedList"></div>
             <div class="gm-secret-roller">
               <div class="gm-secret-result" id="gmSecretRollResult">Rolagem oculta (só o Mestre vê)</div>
-              <button type="button" class="small-btn" id="gmSecretRollBtn">🎲 3d6 Oculto</button>
+              <button type="button" class="small-btn" id="gmSecretRollBtn">3d6 Oculto</button>
             </div>
           </div>
 
@@ -477,12 +487,12 @@
                 <input type="number" id="gmInitModInput" class="init-input" placeholder="Mod" value="2" title="Modificador de Iniciativa (Vigilância)" />
                 <input type="number" id="gmInitHpInput" class="init-input" placeholder="HP" value="60" title="Saúde (HP)" />
                 <input type="number" id="gmInitValInput" class="init-input" placeholder="Init" value="12" title="Valor fixo de Iniciativa (se não rolar)" />
-                <button type="button" class="small-btn accent" id="gmRollInitAddBtn" title="Rolar d616 + Modificador automaticamente">🎲 Rolar</button>
+                <button type="button" class="small-btn accent" id="gmRollInitAddBtn" title="Rolar d616 + Modificador automaticamente">Rolar</button>
                 <button type="button" class="small-btn" id="gmAddInitBtn" title="Adicionar com valor fixo">+ Fixo</button>
               </div>
               <div class="init-quick-actions">
-                <button type="button" class="small-btn accent" id="gmRollHeroesInitBtn" title="Rolar Iniciativa d616 para Loki, Ciclope e Wanda">⚡ Rolar Heróis</button>
-                <button type="button" class="small-btn danger" id="gmClearCombatBtn" title="Limpar fila de iniciativa e voltar à Rodada 1">🗑 Limpar Combate</button>
+                <button type="button" class="small-btn accent" id="gmRollHeroesInitBtn" title="Rolar Iniciativa d616 para Loki, Ciclope e Wanda">Rolar Heróis</button>
+                <button type="button" class="small-btn danger" id="gmClearCombatBtn" title="Limpar fila de iniciativa e voltar à Rodada 1">Limpar Combate</button>
               </div>
               <div id="gmInitList" style="display: flex; flex-direction: column; gap: 6px;"></div>
             </div>
@@ -566,7 +576,7 @@
                 Salvar Notas &amp; Chaves
               </button>
               <button type="button" class="small-btn accent" id="gmBackupQuickBtn" style="width: 100%; padding: 8px; margin-top: 4px;">
-                ⬇ Baixar Backup Completo da Campanha (.json)
+                Exportar Backup (.json)
               </button>
               <div class="login-uid-line" id="gmFullUserId" style="margin-top: 4px;">ID da Sessão: —</div>
             </div>
@@ -596,8 +606,8 @@
       <section class="map-stage view-hidden" id="mapStage" aria-label="Mesa Tática">
         <header class="map-header">
           <div class="map-title-block">
-            <div class="menu-eyebrow" id="mapEyebrow">GRID DE BATALHA • TEMPO REAL</div>
-            <h1 class="map-title">MESA TÁTICA</h1>
+            <div class="menu-eyebrow" id="mapEyebrow"></div>
+            <h1 class="map-title">Mesa Tática</h1>
           </div>
           <div class="map-turn-pill" id="mapTurnPill">
             <span class="map-turn-label">RODADA <strong id="mapRoundNum">1</strong></span>
@@ -701,8 +711,8 @@
       <section class="board-stage view-hidden" id="boardStage" aria-label="Mural de Imagens e Referências">
         <header class="board-header">
           <div class="board-title-group">
-            <div class="menu-eyebrow" id="boardEyebrow">QUADRO DE INVESTIGAÇÃO • TEMPO REAL</div>
-            <h1 class="board-title">MURAL DA MESA</h1>
+            <div class="menu-eyebrow" id="boardEyebrow"></div>
+            <h1 class="board-title">Mural</h1>
           </div>
 
           <div class="board-tabs-wrap" aria-label="Quadros do Mural">
@@ -721,15 +731,15 @@
 
         <div class="board-toolbar" id="boardToolbar">
           <div class="board-toolbar-group" id="boardCreateGroup">
-            <button type="button" class="small-btn accent" id="boardAddImageBtn">🖼 + Imagem</button>
-            <button type="button" class="small-btn accent" id="boardAddNoteBtn">✎ + Nota</button>
-            <button type="button" class="small-btn" id="boardConnectBtn" title="Clique em dois cards para ligá-los com um fio esmeralda">☍ Conectar Cards</button>
+            <button type="button" class="small-btn accent" id="boardAddImageBtn">+ Imagem</button>
+            <button type="button" class="small-btn accent" id="boardAddNoteBtn">+ Nota</button>
+            <button type="button" class="small-btn" id="boardConnectBtn" title="Clique em dois cards para ligá-los com um fio">Conectar</button>
           </div>
 
           <div class="board-toolbar-group">
             <button type="button" class="small-btn" id="boardUndoBtn" title="Desfazer (Ctrl+Z)" disabled>↶</button>
             <button type="button" class="small-btn" id="boardRedoBtn" title="Refazer (Ctrl+Y)" disabled>↷</button>
-            <button type="button" class="small-btn" id="boardPanModeBtn" title="Arrastar o quadro livremente (ou segure Espaço / botão do meio)">✋ Pan</button>
+            <button type="button" class="small-btn" id="boardPanModeBtn" title="Arrastar o quadro livremente (ou segure Espaço / botão do meio)">Pan</button>
             <div class="board-zoom-pill">
               <button type="button" id="boardZoomOutBtn" title="Afastar">−</button>
               <span id="boardZoomLabel">100%</span>
@@ -762,8 +772,7 @@
       <section class="compendium-stage view-hidden" id="compendiumStage" aria-label="Compêndio Marvel Multiverse RPG">
         <header class="cmp-header">
           <div>
-            <div class="menu-eyebrow">ARQUIVO OFICIAL • MARVEL MULTIVERSE RPG (d616)</div>
-            <h1 class="cmp-title">COMPÊNDIO TÁTICO</h1>
+            <h1 class="cmp-title">Compêndio</h1>
           </div>
 
           <div class="cmp-header-right">
@@ -786,14 +795,29 @@
 
         <div class="cmp-toolbar">
           <div class="cmp-tabs" id="cmpTabs" role="tablist">
-            <button type="button" class="cmp-tab-btn active" data-cmp-tab="powers">⚡ Poderes</button>
-            <button type="button" class="cmp-tab-btn" data-cmp-tab="traits">◈ Traços</button>
-            <button type="button" class="cmp-tab-btn" data-cmp-tab="tags">🏷 Tags</button>
-            <button type="button" class="cmp-tab-btn" data-cmp-tab="items">🎒 Itens</button>
-            <button type="button" class="cmp-tab-btn" data-cmp-tab="rules">📘 Regras Rápidas</button>
+            <button type="button" class="cmp-tab-btn active" data-cmp-tab="powers">
+              <svg class="ui-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M9.2 1.8L3.5 9h4.3l-1 5.2L12.5 7H8.2z"/></svg>
+              <span>Poderes</span>
+            </button>
+            <button type="button" class="cmp-tab-btn" data-cmp-tab="traits">
+              <svg class="ui-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 2l5 6-5 6-5-6z"/></svg>
+              <span>Traços</span>
+            </button>
+            <button type="button" class="cmp-tab-btn" data-cmp-tab="tags">
+              <svg class="ui-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2.5 8.5V3.5h5l6 6-5 5z"/><circle cx="5.5" cy="6.2" r="0.9"/></svg>
+              <span>Tags</span>
+            </button>
+            <button type="button" class="cmp-tab-btn" data-cmp-tab="items">
+              <svg class="ui-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2.5" y="4.5" width="11" height="9" rx="1.5"/><path d="M5.5 4.5V3a2.5 2.5 0 0 1 5 0v1.5"/></svg>
+              <span>Itens</span>
+            </button>
+            <button type="button" class="cmp-tab-btn" data-cmp-tab="rules">
+              <svg class="ui-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 2.5h8.5a1.5 1.5 0 0 1 1.5 1.5v9.5H4.5A1.5 1.5 0 0 1 3 12z"/><path d="M3 11.5h10"/></svg>
+              <span>Regras</span>
+            </button>
           </div>
 
-          <button type="button" class="small-btn accent" id="cmpNewCustomBtn">+ Criar Customizado</button>
+          <button type="button" class="small-btn accent" id="cmpNewCustomBtn">+ Customizado</button>
         </div>
 
         <div class="cmp-filters-row">
@@ -825,14 +849,13 @@
       <section class="compendium-stage campaign-stage view-hidden" id="campaignStage" aria-label="Central de Campanha Guerras Secretas">
         <header class="cmp-header">
           <div>
-            <div class="menu-eyebrow">GUERRAS SECRETAS • SEDE, DOSSIÊ, CLIMA &amp; BACKUP</div>
-            <h1 class="cmp-title">CENTRAL DE CAMPANHA</h1>
+            <h1 class="cmp-title">Campanha</h1>
           </div>
           <div class="cmp-header-right">
-            <button type="button" class="menu-logout-btn" id="campBackMenuBtn">← Menu</button>
-            <button type="button" class="menu-gm-btn map-nav-btn" id="campOpenMapBtn">▦ Mesa Tática</button>
-            <button type="button" class="menu-gm-btn map-nav-btn" id="campOpenCompendiumBtn">📖 Compêndio</button>
-            <button type="button" class="menu-gm-btn view-hidden" id="campOpenGmBtn">⚔ Escudo</button>
+            <button type="button" class="menu-logout-btn" id="campBackMenuBtn">Menu</button>
+            <button type="button" class="menu-gm-btn map-nav-btn" id="campOpenMapBtn">Mesa Tática</button>
+            <button type="button" class="menu-gm-btn map-nav-btn" id="campOpenCompendiumBtn">Compêndio</button>
+            <button type="button" class="menu-gm-btn view-hidden" id="campOpenGmBtn">Escudo</button>
           </div>
         </header>
 
@@ -840,10 +863,22 @@
 
         <div class="cmp-toolbar">
           <div class="cmp-tabs" id="campTabs" role="tablist">
-            <button type="button" class="cmp-tab-btn active" data-camp-tab="hq">🏛 Sede / Nave (HQ)</button>
-            <button type="button" class="cmp-tab-btn" data-camp-tab="dossier">📂 Dossiê de NPCs</button>
-            <button type="button" class="cmp-tab-btn" data-camp-tab="audio">🎵 Trilha Sonora</button>
-            <button type="button" class="cmp-tab-btn view-hidden" data-camp-tab="backup">💾 Backup</button>
+            <button type="button" class="cmp-tab-btn active" data-camp-tab="hq">
+              <svg class="ui-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 13.5h12M3.5 13.5V6.5L8 3l4.5 3.5v7"/><path d="M6.5 13.5V9.5h3v4"/></svg>
+              <span>Sede &amp; Nave</span>
+            </button>
+            <button type="button" class="cmp-tab-btn" data-camp-tab="dossier">
+              <svg class="ui-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2.5" y="2.5" width="11" height="11" rx="1.5"/><circle cx="8" cy="6.5" r="1.8"/><path d="M5 11.8c.6-1.4 1.7-2 3-2s2.4.6 3 2"/></svg>
+              <span>Dossiê</span>
+            </button>
+            <button type="button" class="cmp-tab-btn" data-camp-tab="audio">
+              <svg class="ui-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M6 12V4l7-1.5v8"/><circle cx="4.5" cy="12" r="1.5"/><circle cx="11.5" cy="10.5" r="1.5"/></svg>
+              <span>Trilha</span>
+            </button>
+            <button type="button" class="cmp-tab-btn view-hidden" data-camp-tab="backup">
+              <svg class="ui-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 2.5v7.5m0 0l-2.8-2.8M8 10l2.8-2.8M3 12.5h10"/></svg>
+              <span>Backup</span>
+            </button>
           </div>
         </div>
 
@@ -882,9 +917,9 @@
   <aside class="combat-drawer view-hidden" id="combatDrawer" aria-label="Rastreador de Iniciativa e Histórico de Rolagens">
     <div class="cd-header">
       <div class="cd-tabs">
-        <button type="button" class="cd-tab-btn active" data-cd-tab="init">⚔ Iniciativa</button>
-        <button type="button" class="cd-tab-btn" data-cd-tab="log">📜 Log</button>
-        <button type="button" class="cd-tab-btn" data-cd-tab="roller">🎲 d616</button>
+        <button type="button" class="cd-tab-btn active" data-cd-tab="init">Iniciativa</button>
+        <button type="button" class="cd-tab-btn" data-cd-tab="log">Histórico</button>
+        <button type="button" class="cd-tab-btn" data-cd-tab="roller">d616</button>
       </div>
       <button type="button" class="modal-close" id="combatDrawerCloseBtn" aria-label="Fechar painel">×</button>
     </div>
@@ -989,21 +1024,51 @@
     </div>
   </div>
 
+  <!-- VINHETA CINEMATOGRÁFICA DE CENA ("NOVA EDIÇÃO / ATO") -->
+  <div class="comic-splash-overlay view-hidden" id="comicSplashOverlay" role="status" aria-live="polite" title="Clique para fechar">
+    <div class="cs-card">
+      <div class="cs-rule"></div>
+      <div class="cs-kicker" id="csKicker">GUERRAS SECRETAS</div>
+      <div class="cs-title" id="csTitle">ATO I</div>
+      <div class="cs-sub" id="csSub"></div>
+      <div class="cs-rule"></div>
+    </div>
+  </div>
+
+  <!-- PALETA DE BUSCA RÁPIDA GLOBAL (Ctrl + K) -->
+  <div class="cmd-palette-backdrop view-hidden" id="cmdPaletteBackdrop" role="dialog" aria-modal="true" aria-label="Busca Rápida Global">
+    <div class="cmd-palette-card">
+      <div class="cmd-input-row">
+        <svg class="ui-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/></svg>
+        <input type="text" id="cmdPaletteInput" class="cmd-input" placeholder="Buscar poder, regra, item, herói, rolar atributo ou ação..." autocomplete="off" />
+        <kbd class="cmd-kbd">ESC</kbd>
+      </div>
+      <div class="cmd-list" id="cmdPaletteList"></div>
+      <div class="cmd-foot">
+        <span>↑↓ navegar</span>
+        <span>Enter abrir</span>
+        <span>Ctrl+K alternar</span>
+      </div>
+    </div>
+  </div>
+
   <!-- TOAST DE FEEDBACK -->
   <div class="toast-box" id="toastBox" role="status" aria-live="polite">
     <span id="toastText"></span>
     <button type="button" class="toast-undo-btn view-hidden" id="toastUndoBtn">Desfazer</button>
   </div>
 
-  <script src="./js/sfx.js?v=ux7"></script>
-  <script src="./js/core.js?v=ux7"></script>
-  <script src="./js/dice_init.js?v=ux7"></script>
-  <script src="./js/compendium.js?v=ux7"></script>
-  <script src="./js/battlemap.js?v=ux7"></script>
-  <script src="./js/scenes.js?v=ux7"></script>
-  <script src="./js/bestiary.js?v=ux7"></script>
-  <script src="./js/board.js?v=ux7"></script>
-  <script src="./js/campaign_tools.js?v=ux7"></script>
-  <script src="./js/shell.js?v=ux7"></script>
+  <script src="./js/sfx.js?v=ux11"></script>
+  <script src="./js/core.js?v=ux13"></script>
+  <script src="./js/dice_init.js?v=ux11"></script>
+  <script src="./js/compendium.js?v=ux11"></script>
+  <script src="./js/battlemap.js?v=ux11"></script>
+  <script src="./js/scenes.js?v=ux11"></script>
+  <script src="./js/bestiary.js?v=ux11"></script>
+  <script src="./js/board.js?v=ux11"></script>
+  <script src="./js/campaign_tools.js?v=ux13"></script>
+  <script src="./js/shell.js?v=ux11"></script>
+  <script src="./js/comics_bg.js?v=ux12"></script>
+  <script src="./js/qol.js?v=ux12"></script>
 </body>
 </html>

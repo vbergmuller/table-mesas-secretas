@@ -43,6 +43,9 @@
       customSlots: {
         // slot4 / slot5 / usr_xxx: { ... }
       },
+      heroOverrides: {
+        // loki / ciclope / wanda: { firstName, lastName, rank, origin, occupation, attributes, ... }
+      },
       hq: {
         name: "Base Tática — Battleworld",
         kind: "Sede (HQ)",
@@ -77,31 +80,31 @@
   const AUDIO_PRESETS = {
     battle: {
       id: "battle",
-      label: "⚔ Batalha Épica",
-      desc: "Pulso grave tático + percussão sintética contínua",
+      label: "Batalha Épica",
+      desc: "Pulso grave tático e percussão sintética contínua",
       baseHz: 73.42, // D2
       chord: [110, 146.83, 174.61],
       pulseMs: 420
     },
     investigation: {
       id: "investigation",
-      label: "🔍 Investigação Sombria",
-      desc: "Drone misterioso de baixa frequência + eco sutil",
+      label: "Investigação Sombria",
+      desc: "Drone misterioso de baixa frequência e eco sutil",
       baseHz: 65.41, // C2
       chord: [98, 123.47, 155.56],
       pulseMs: 1450
     },
     doomstadt: {
       id: "doomstadt",
-      label: "👑 Doomstadt / Tensão",
-      desc: "Órgão sombrio imperial + tensão crescente",
+      label: "Doomstadt · Tensão",
+      desc: "Órgão sombrio imperial com tensão crescente",
       baseHz: 55.0, // A1
       chord: [82.41, 110, 130.81],
       pulseMs: 920
     },
     battleworld: {
       id: "battleworld",
-      label: "🌌 Espaço / Battleworld",
+      label: "Espaço · Battleworld",
       desc: "Atmosfera cósmica etérea de múltiplas realidades",
       baseHz: 61.74, // B1
       chord: [123.47, 185.0, 246.94],
@@ -280,7 +283,10 @@
 
     if (lbl) lbl.textContent = a.label || (AUDIO_PRESETS[a.preset] ? AUDIO_PRESETS[a.preset].label : "Trilha Ativa");
     if (volIn && document.activeElement !== volIn) volIn.value = String(Math.round(C.localVolume * 100));
-    if (muteBtn) muteBtn.textContent = C.localMuted ? "🔇" : "🎵";
+    if (muteBtn) {
+      muteBtn.classList.toggle("is-muted", C.localMuted);
+      muteBtn.title = C.localMuted ? "Ativar trilha local" : "Silenciar trilha local";
+    }
     if (stopBtn) stopBtn.classList.toggle("view-hidden", !isGM());
   }
 
@@ -336,10 +342,12 @@
         {
           playerUsers: C.data.playerUsers || {},
           customSlots: C.data.customSlots || {},
+          heroOverrides: C.data.heroOverrides || {},
           hq: C.data.hq,
           dossier: C.data.dossier || {},
           audio: C.data.audio,
           activeTeamManeuver: C.data.activeTeamManeuver || null,
+          splash: C.data.splash || null,
           updatedAt: Date.now()
         },
         { merge: true }
@@ -360,9 +368,25 @@
       C.data.customSlots = raw.customSlots;
       rosterChanged = true;
     }
+    if ("heroOverrides" in raw) {
+      C.data.heroOverrides = raw.heroOverrides && typeof raw.heroOverrides === "object" ? raw.heroOverrides : {};
+      const coreIds = Array.isArray(G.CORE_CHAR_IDS) ? G.CORE_CHAR_IDS : ["loki", "ciclope", "wanda"];
+      coreIds.forEach((cid) => {
+        const ov = C.data.heroOverrides[cid];
+        if (ov && typeof ov === "object" && typeof G.applyHeroOverride === "function") {
+          G.applyHeroOverride(cid, ov, true);
+        } else if (typeof G.resetHeroOverride === "function") {
+          G.resetHeroOverride(cid, true);
+        }
+      });
+      rosterChanged = true;
+    }
     if (rosterChanged) {
       syncDynamicSlotsToCore();
       renderGmUsersManager();
+      if (G.state.activeView === "sheet" && G.state.activeCharId) {
+        G.renderActiveSheet();
+      }
     }
     if (raw.hq && typeof raw.hq === "object") {
       C.data.hq = { ...C.data.hq, ...raw.hq };
@@ -377,6 +401,10 @@
     if ("activeTeamManeuver" in raw) {
       C.data.activeTeamManeuver = raw.activeTeamManeuver || null;
       renderTeamManeuverBadge();
+    }
+    if (raw.splash && typeof raw.splash === "object" && raw.splash.at) {
+      C.data.splash = raw.splash;
+      maybePlayComicSplash(raw.splash);
     }
     if (saveLocal) {
       try {
@@ -479,6 +507,8 @@
       occupation: raw.occupation || "Adventurer",
       loginPin: String(raw.loginPin || (slotKey === "slot4" ? "HERO4" : "HERO5")).trim().toUpperCase().slice(0, 20),
       portraitUrl: G.sanitizeTokenUrl(raw.portraitUrl || ""),
+      portraitZoom: Math.max(100, Math.min(220, Number(raw.portraitZoom) || 100)),
+      portraitPosY: Math.max(0, Math.min(70, Number(raw.portraitPosY != null ? raw.portraitPosY : 16))),
       defaultVitals: { saude: saudeMax, saudeMax, focus: focusMax, focusMax, karma: rank },
       defaultConcPower: "Outro efeito contínuo",
       concentrationOptions: ["Outro efeito contínuo"],
@@ -810,10 +840,15 @@
     if (!btn) return;
     const cid = G.state.activeCharId;
     const def = G.CHARACTERS[cid];
-    const isDyn = Boolean(def && def.isDynamicSlot);
-    const canEdit = isDyn && (isGM() || G.state.sessionRole === `player_${cid}`);
+    const canEdit = Boolean(def) && (isGM() || G.state.sessionRole === `player_${cid}`);
     btn.classList.toggle("view-hidden", !canEdit);
   }
+
+  const CORE_DEFAULTS_META = {
+    loki: { origin: "Mythic: Asgardian", occupation: "Outsider", pinProp: "pinPlayerLoki", pinInputId: "gmPlayerPinInput" },
+    ciclope: { origin: "Mutant", occupation: "Leader", pinProp: "pinPlayerCiclope", pinInputId: "gmPinCiclopeInput" },
+    wanda: { origin: "Magic: Chaos", occupation: "Adventurer", pinProp: "pinPlayerWanda", pinInputId: "gmPinWandaInput" }
+  };
 
   async function openHeroWizard(slotKeyOrNum = "slot4") {
     const slotKey = typeof slotKeyOrNum === "number" ? `slot${slotKeyOrNum}` : String(slotKeyOrNum || "slot4");
@@ -823,9 +858,15 @@
       G.showToast("Você só pode criar ou editar a sua própria ficha.");
       return;
     }
-    const existing = (C.data.customSlots && C.data.customSlots[slotKey]) || null;
+    const isCoreChar = Boolean(CORE_DEFAULTS_META[slotKey]);
+    const existingOverride = isCoreChar ? (C.data.heroOverrides && C.data.heroOverrides[slotKey]) || null : null;
+    const existing = isCoreChar ? existingOverride : (C.data.customSlots && C.data.customSlots[slotKey]) || null;
     const userRec = getPlayerUser(slotKey);
-    const slotLabel = (userRec && userRec.slotLabel) || slotKey.replace("slot", "SLOT 0").toUpperCase();
+    const liveDef = G.CHARACTERS[slotKey] || null;
+    const liveState = G.charStates[slotKey] || null;
+    const slotLabel = isCoreChar
+      ? `HERÓI PRINCIPAL • ${((liveDef && liveDef.firstName) || slotKey).toUpperCase()}`
+      : (userRec && userRec.slotLabel) || slotKey.replace("slot", "SLOT 0").toUpperCase();
 
     // Garante que o catálogo de poderes esteja pronto para seleção rápida
     let allPowers = [];
@@ -833,23 +874,59 @@
       allPowers = await window.GrimorioCompendium.loadCategory("powers");
     }
 
-    const draft = existing
-      ? JSON.parse(JSON.stringify(existing))
-      : {
-          firstName: "",
-          lastName: "",
-          menuSub: "",
-          rank: 4,
-          origin: "Mutant",
-          occupation: "Adventurer",
-          loginPin: (userRec && userRec.pin) || slotKey.replace("slot", "HERO").toUpperCase(),
-          portraitUrl: "",
-          tokenUrl: "",
-          attributes: { melee: 3, agility: 4, resilience: 3, vigilance: 4, ego: 3, logic: 3 },
-          powerIds: [],
-          traitIds: [],
-          tagIds: ["tag_heroic"]
-        };
+    let draft;
+    if (isCoreChar && liveDef) {
+      const meta = CORE_DEFAULTS_META[slotKey];
+      const attrMap = {};
+      (liveDef.attributes || []).forEach((a) => {
+        attrMap[a.id] = Number(a.ability) || 0;
+      });
+      draft = {
+        firstName: liveDef.firstName || "",
+        lastName: liveDef.lastName || "",
+        menuSub: liveDef.menuSub || "",
+        rank: (liveState && liveState.rank) || liveDef.rank || 4,
+        origin: (existingOverride && existingOverride.origin) || liveDef.origin || meta.origin,
+        occupation: (existingOverride && existingOverride.occupation) || liveDef.occupation || meta.occupation,
+        loginPin: G.state[meta.pinProp] || slotKey.toUpperCase(),
+        portraitUrl: liveDef.portraitUrl || "",
+        portraitZoom: liveDef.portraitZoom || 100,
+        portraitPosY: liveDef.portraitPosY != null ? liveDef.portraitPosY : 16,
+        hasCustomFraming: Boolean(liveDef.hasCustomFraming),
+        tokenUrl: (liveState && liveState.tokenUrl) || "",
+        attributes: {
+          melee: attrMap.melee || 0,
+          agility: attrMap.agility || 0,
+          resilience: attrMap.resilience || 0,
+          vigilance: attrMap.vigilance || 0,
+          ego: attrMap.ego || 0,
+          logic: attrMap.logic || 0
+        },
+        powerIds: liveState && Array.isArray(liveState.powerIds) ? [...liveState.powerIds] : [...(liveDef.defaultPowerIds || [])],
+        traitIds: liveState && Array.isArray(liveState.traitIds) ? [...liveState.traitIds] : [...(liveDef.defaultTraitIds || [])],
+        tagIds: liveState && Array.isArray(liveState.tagIds) ? [...liveState.tagIds] : [...(liveDef.defaultTagIds || [])]
+      };
+    } else if (existing) {
+      draft = JSON.parse(JSON.stringify(existing));
+    } else {
+      draft = {
+        firstName: "",
+        lastName: "",
+        menuSub: "",
+        rank: 4,
+        origin: "Mutant",
+        occupation: "Adventurer",
+        loginPin: (userRec && userRec.pin) || slotKey.replace("slot", "HERO").toUpperCase(),
+        portraitUrl: "",
+        tokenUrl: "",
+        attributes: { melee: 3, agility: 4, resilience: 3, vigilance: 4, ego: 3, logic: 3 },
+        powerIds: [],
+        traitIds: [],
+        tagIds: ["tag_heroic"]
+      };
+    }
+
+    let framingTouched = Boolean(draft.hasCustomFraming);
 
     const wrap = document.createElement("div");
     wrap.className = "hero-wizard";
@@ -898,6 +975,14 @@
           </label>
           <label class="map-field">Link Token Quadrado no Grid (opcional)
             <input type="text" id="wzToken" class="init-input" maxlength="500" placeholder="Opcional (https://... ou ./tokens/...)" value="${esc(draft.tokenUrl || "")}" />
+          </label>
+        </div>
+        <div class="cmp-field-grid">
+          <label class="map-field">Zoom do Retrato: <strong id="wzZoomVal">${draft.portraitZoom || 100}%</strong>
+            <input type="range" id="wzZoom" min="100" max="220" step="5" value="${draft.portraitZoom || 100}" />
+          </label>
+          <label class="map-field">Altura do Enquadramento (Y): <strong id="wzPosYVal">${draft.portraitPosY != null ? draft.portraitPosY : 16}%</strong>
+            <input type="range" id="wzPosY" min="0" max="70" step="2" value="${draft.portraitPosY != null ? draft.portraitPosY : 16}" />
           </label>
         </div>
       </div>
@@ -1025,6 +1110,12 @@
     const firstInput = wrap.querySelector("#wzFirst");
     const autoHint = wrap.querySelector("#wzAutoPortraitHint");
     const updateAutoPortraitHint = () => {
+      if (slotKey === "wanda") {
+        if (autoHint) {
+          autoHint.innerHTML = `Imagem automática: para a Feiticeira Escarlate o site mantém a busca por <code>Imagem do Personagem (W).png</code> (ou informe um link opcional abaixo).`;
+        }
+        return;
+      }
       const raw = (firstInput.value || "").trim().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9]/g, "");
       const letter = raw ? raw.charAt(0).toUpperCase() : "H";
       if (autoHint) {
@@ -1033,6 +1124,21 @@
     };
     firstInput.addEventListener("input", updateAutoPortraitHint);
     updateAutoPortraitHint();
+
+    const wzZoom = wrap.querySelector("#wzZoom");
+    const wzPosY = wrap.querySelector("#wzPosY");
+    if (wzZoom) {
+      wzZoom.addEventListener("input", () => {
+        framingTouched = true;
+        wrap.querySelector("#wzZoomVal").textContent = `${wzZoom.value}%`;
+      });
+    }
+    if (wzPosY) {
+      wzPosY.addEventListener("input", () => {
+        framingTouched = true;
+        wrap.querySelector("#wzPosYVal").textContent = `${wzPosY.value}%`;
+      });
+    }
 
     rankSel.addEventListener("change", () => {
       draft.rank = Number(rankSel.value) || 4;
@@ -1046,7 +1152,7 @@
 
     const actions = [
       {
-        label: existing ? `Salvar Herói (${slotLabel})` : `Criar Minha Ficha (${slotLabel})`,
+        label: isCoreChar ? `Salvar Alterações (${liveDef ? liveDef.firstName : slotKey.toUpperCase()})` : existing ? `Salvar Herói (${slotLabel})` : `Criar Minha Ficha (${slotLabel})`,
         onClick: async () => {
           const firstName = (wrap.querySelector("#wzFirst").value || "").trim();
           if (!firstName) {
@@ -1065,6 +1171,74 @@
           const portraitUrl = G.sanitizeTokenUrl(wrap.querySelector("#wzPortrait").value || "");
           const tokenUrl = G.sanitizeTokenUrl(wrap.querySelector("#wzToken").value || "");
 
+          const resVal = Number(draft.attributes.resilience) || 0;
+          const vigVal = Number(draft.attributes.vigilance) || 0;
+          const saudeMax = Math.max(10, resVal * 30);
+          const focusMax = Math.max(10, vigVal * 30);
+
+          if (isCoreChar) {
+            const meta = CORE_DEFAULTS_META[slotKey];
+            const origChar = (G.ORIGINAL_CORE_CHARS && G.ORIGINAL_CORE_CHARS[slotKey]) || liveDef;
+            const changedOriginOrOcc = originId !== draft.origin || occId !== draft.occupation || lastName.toUpperCase() !== (draft.lastName || "").toUpperCase();
+            const overrideRecord = {
+              firstName: firstName.toUpperCase(),
+              lastName: lastName.toUpperCase(),
+              menuSub: changedOriginOrOcc
+                ? `${lastName ? lastName.toUpperCase() + " • " : ""}${originId.toUpperCase()} • ${occId.toUpperCase()}`
+                : (liveDef && liveDef.menuSub) || (origChar && origChar.menuSub) || "",
+              rank,
+              origin: originId,
+              occupation: occId,
+              portraitUrl,
+              portraitZoom: wzZoom ? Number(wzZoom.value) || 100 : 100,
+              portraitPosY: wzPosY ? Number(wzPosY.value) : 16,
+              hasCustomFraming: framingTouched,
+              saudeMax,
+              focusMax,
+              attributes: { ...draft.attributes }
+            };
+
+            if (!C.data.heroOverrides) C.data.heroOverrides = {};
+            C.data.heroOverrides[slotKey] = overrideRecord;
+
+            if (liveState) {
+              if (liveState.saude === liveState.saudeMax) liveState.saude = saudeMax;
+              if (liveState.focus === liveState.focusMax) liveState.focus = focusMax;
+              liveState.saudeMax = saudeMax;
+              liveState.focusMax = focusMax;
+              liveState.rank = rank;
+              liveState.tokenUrl = tokenUrl;
+              liveState.powerIds = [...selectedPowers];
+            }
+
+            if (gmMode && pinInput && loginPin && meta) {
+              G.state[meta.pinProp] = loginPin;
+              const gmIn = document.getElementById(meta.pinInputId);
+              if (gmIn) gmIn.value = loginPin;
+              G.pushGmStateToCloud();
+            }
+
+            if (typeof G.applyHeroOverride === "function") {
+              G.applyHeroOverride(slotKey, overrideRecord, false);
+            }
+            G.syncCharUI(slotKey, true);
+            await persistExtras();
+            if (G.state.activeView === "sheet" && G.state.activeCharId === slotKey) {
+              G.renderActiveSheet();
+            }
+            sfx("confirm");
+            G.closeModal();
+            const actorName = gmMode ? "Mestre" : G.state.sessionDisplayName || overrideRecord.firstName;
+            G.logSessionEvent(
+              "system",
+              `${actorName} atualizou a ficha de "${overrideRecord.firstName}" (Rank ${rank})`,
+              `Origem: ${originId} | Ocupação: ${occId} | ${selectedPowers.size} poderes`,
+              actorName
+            );
+            G.showToast(`Ficha de "${overrideRecord.firstName}" atualizada e sincronizada!`);
+            return;
+          }
+
           const origObj = OFFICIAL_ORIGINS.find((o) => o.id === originId) || OFFICIAL_ORIGINS[0];
           const occObj = OFFICIAL_OCCUPATIONS.find((o) => o.id === occId) || OFFICIAL_OCCUPATIONS[0];
 
@@ -1075,11 +1249,6 @@
             ? [...(G.charStates[slotKey] ? G.charStates[slotKey].tagIds : draft.tagIds || [])]
             : Array.from(new Set(["tag_heroic", ...origObj.tags, ...occObj.tags]));
 
-          const resVal = Number(draft.attributes.resilience) || 0;
-          const vigVal = Number(draft.attributes.vigilance) || 0;
-          const saudeMax = Math.max(10, resVal * 30);
-          const focusMax = Math.max(10, vigVal * 30);
-
           const slotRecord = {
             firstName: firstName.toUpperCase(),
             lastName: lastName.toUpperCase(),
@@ -1089,6 +1258,8 @@
             occupation: occId,
             loginPin,
             portraitUrl,
+            portraitZoom: wzZoom ? Number(wzZoom.value) || 100 : 100,
+            portraitPosY: wzPosY ? Number(wzPosY.value) : 16,
             tokenUrl,
             saudeMax,
             focusMax,
@@ -1129,7 +1300,29 @@
       }
     ];
 
-    if (existing && gmMode) {
+    if (isCoreChar && existingOverride && gmMode) {
+      actions.push({
+        label: "Restaurar Padrão Original",
+        secondary: true,
+        onClick: async () => {
+          if (!window.confirm(`Restaurar os atributos, nome, rank e retrato originais de ${slotKey.toUpperCase()}?`)) return;
+          delete C.data.heroOverrides[slotKey];
+          if (typeof G.resetHeroOverride === "function") {
+            G.resetHeroOverride(slotKey, false);
+          }
+          const orig = G.ORIGINAL_CORE_CHARS && G.ORIGINAL_CORE_CHARS[slotKey];
+          if (orig && liveState) {
+            liveState.powerIds = [...(orig.defaultPowerIds || [])];
+            liveState.saude = orig.defaultVitals.saudeMax;
+            liveState.focus = orig.defaultVitals.focusMax;
+          }
+          G.syncCharUI(slotKey, true);
+          await persistExtras();
+          G.closeModal();
+          G.showToast(`Ficha de ${slotKey.toUpperCase()} restaurada para o padrão original.`);
+        }
+      });
+    } else if (!isCoreChar && existing && gmMode) {
       actions.push({
         label: `Excluir Ficha (${slotLabel})`,
         secondary: true,
@@ -1147,8 +1340,8 @@
     G.openModal({
       iconHtml: G.ICONS.star,
       category: "Assistente de Criação • Marvel Multiverse RPG",
-      title: existing ? `EDITAR FICHA — ${slotLabel}` : `CRIAR NOVO HERÓI — ${slotLabel}`,
-      description: "Monte um personagem oficial d616 escolhendo Rank, atributos M-A-R-V-E-L, origem, ocupação e poderes do Compêndio (salvos por ID).",
+      title: isCoreChar || existing ? `EDITAR FICHA — ${slotLabel}` : `CRIAR NOVO HERÓI — ${slotLabel}`,
+      description: "Edite nome, Rank, atributos M-A-R-V-E-L, origem, ocupação, retrato, token e poderes do Compêndio (sincronizado em tempo real).",
       customEl: wrap,
       actions
     });
@@ -1274,31 +1467,46 @@
     { cost: 6, label: "6 pts • Virada Suprema", desc: "Limpa todas as condições e restaura toda a Saúde E Focus do vilão!" }
   ];
 
+  const SINISTER_COLLAPSE_KEY = "grimorio_sinister_collapsed_v1";
+  let sinisterCollapsed = localStorage.getItem(SINISTER_COLLAPSE_KEY) === "1";
+
   function renderSinisterPlotsWidget() {
     const host = document.getElementById("gmSinisterWidget");
     if (!host) return;
     const pts = G.state.sinisterPlots || 0;
     const maxPts = G.state.sinisterMax || 4;
+    host.classList.toggle("is-collapsed", sinisterCollapsed);
 
     host.innerHTML = `
       <div class="sinister-head">
-        <div>
-          <div class="sinister-title">☠ TRAMAS SINISTRAS (VILÃO)</div>
-          <div class="sinister-sub">Pontos prontos: <strong>${pts} / ${maxPts}</strong></div>
-        </div>
+        <button type="button" class="sinister-toggle-btn" id="sinToggleBtn" title="Expandir ou recolher Tramas Sinistras">
+          <span class="sinister-title">Tramas Sinistras</span>
+          <span class="sinister-sub"><strong>${pts}/${maxPts}</strong></span>
+          <span class="sinister-chev">${sinisterCollapsed ? "▸" : "▾"}</span>
+        </button>
         <div class="sinister-step">
           <button type="button" class="gm-mini-btn" id="sinMinus">−</button>
           <button type="button" class="gm-mini-btn" id="sinPlus">+</button>
-          <button type="button" class="small-btn accent" id="sinMonologueBtn" title="Vilão faz monólogo dramático e ganha +1 Karma / Ponto de Trama!">🎤 Monólogo</button>
+          <button type="button" class="small-btn accent" id="sinMonologueBtn" title="Vilão faz monólogo dramático e ganha +1 Karma / Ponto de Trama">Monólogo +1</button>
         </div>
       </div>
-      <div class="sinister-spends">
-        ${SINISTER_SPENDS.map(
-          (s) =>
-            `<button type="button" class="sinister-spend-btn" data-sin-cost="${s.cost}" ${pts < s.cost ? "disabled" : ""} title="${esc(s.desc)}">${esc(s.label)}</button>`
-        ).join("")}
-      </div>
+      ${
+        sinisterCollapsed
+          ? ""
+          : `<div class="sinister-spends">
+              ${SINISTER_SPENDS.map(
+                (s) =>
+                  `<button type="button" class="sinister-spend-btn" data-sin-cost="${s.cost}" ${pts < s.cost ? "disabled" : ""} title="${esc(s.desc)}">${esc(s.label)}</button>`
+              ).join("")}
+            </div>`
+      }
     `;
+
+    host.querySelector("#sinToggleBtn").addEventListener("click", () => {
+      sinisterCollapsed = !sinisterCollapsed;
+      localStorage.setItem(SINISTER_COLLAPSE_KEY, sinisterCollapsed ? "1" : "0");
+      renderSinisterPlotsWidget();
+    });
 
     host.querySelector("#sinMinus").addEventListener("click", () => {
       G.state.sinisterPlots = Math.max(0, (G.state.sinisterPlots || 0) - 1);
@@ -1342,6 +1550,96 @@
         );
         G.showToast(`Trama Sinistra acionada: ${item.label}`);
       });
+    });
+  }
+
+  /* ------------------------------------------------------------------------
+     5b. VINHETA CINEMATOGRÁFICA DE CENA ("NOVA EDIÇÃO / ATO") PARA TODA A MESA
+     ------------------------------------------------------------------------ */
+  let lastSplashAt = 0;
+  let splashTimer = null;
+
+  function maybePlayComicSplash(splash, force = false) {
+    if (!splash || !splash.title || !splash.at) return;
+    if (!force && splash.at === lastSplashAt) return;
+    if (!force && Date.now() - splash.at > 12000) {
+      lastSplashAt = splash.at;
+      return;
+    }
+    lastSplashAt = splash.at;
+    const ov = document.getElementById("comicSplashOverlay");
+    if (!ov) return;
+
+    ov.querySelector("#csKicker").textContent = splash.kicker || "GUERRAS SECRETAS";
+    ov.querySelector("#csTitle").textContent = splash.title;
+    ov.querySelector("#csSub").textContent = splash.sub || "";
+    ov.querySelector("#csSub").classList.toggle("view-hidden", !splash.sub);
+
+    ov.classList.remove("view-hidden", "is-leaving");
+    void ov.offsetWidth;
+    ov.classList.add("is-showing");
+    sfx("fantastic");
+    if (window.GrimorioComicsBg && typeof window.GrimorioComicsBg.pulse === "function") {
+      window.GrimorioComicsBg.pulse("splash");
+    }
+
+    if (splashTimer) clearTimeout(splashTimer);
+    splashTimer = setTimeout(() => dismissComicSplash(), 3900);
+  }
+
+  function dismissComicSplash() {
+    const ov = document.getElementById("comicSplashOverlay");
+    if (!ov || ov.classList.contains("view-hidden")) return;
+    ov.classList.remove("is-showing");
+    ov.classList.add("is-leaving");
+    setTimeout(() => {
+      ov.classList.add("view-hidden");
+      ov.classList.remove("is-leaving");
+    }, 340);
+  }
+
+  function openSplashModal() {
+    if (!isGM()) return;
+    const wrap = document.createElement("div");
+    wrap.className = "bst-form";
+    wrap.innerHTML = `
+      <label class="map-field">Edição / Ato (linha superior)
+        <input type="text" id="spKicker" class="init-input" maxlength="44" placeholder="Ex: EDIÇÃO #04 · ATO II" value="GUERRAS SECRETAS · ATO I" />
+      </label>
+      <label class="map-field">Título da Cena *
+        <input type="text" id="spTitle" class="init-input" maxlength="60" placeholder="Ex: O CERCO A DOOMSTADT" />
+      </label>
+      <label class="map-field">Local / Subtítulo (opcional)
+        <input type="text" id="spSub" class="init-input" maxlength="80" placeholder="Ex: Domínio de Latvéria — Battleworld" />
+      </label>
+    `;
+
+    G.openModal({
+      iconHtml: G.ICONS.star,
+      category: "Apresentação • Exclusivo do Mestre",
+      title: "Vinheta de Cena",
+      description: "Exibe por 4 segundos uma capa de edição cinematográfica na tela de todos os jogadores conectados.",
+      customEl: wrap,
+      actions: [
+        {
+          label: "Exibir para Toda a Mesa",
+          onClick: async () => {
+            const title = (wrap.querySelector("#spTitle").value || "").trim();
+            if (!title) return G.showToast("Informe o título da cena.");
+            const splash = {
+              kicker: (wrap.querySelector("#spKicker").value || "GUERRAS SECRETAS").trim().slice(0, 44),
+              title: title.slice(0, 60),
+              sub: (wrap.querySelector("#spSub").value || "").trim().slice(0, 80),
+              at: Date.now()
+            };
+            C.data.splash = splash;
+            G.closeModal();
+            maybePlayComicSplash(splash, true);
+            await persistExtras();
+            G.logSessionEvent("system", `Nova Cena: ${splash.title}`, splash.kicker + (splash.sub ? ` — ${splash.sub}` : ""), "Mestre");
+          }
+        }
+      ]
     });
   }
 
@@ -2122,6 +2420,10 @@
   if (hudTeamBtn) hudTeamBtn.addEventListener("click", openTeamManeuversModal);
   const gmTeamBtn = document.getElementById("gmTeamManeuverBtn");
   if (gmTeamBtn) gmTeamBtn.addEventListener("click", openTeamManeuversModal);
+  const gmSplashBtn = document.getElementById("gmSplashBtn");
+  if (gmSplashBtn) gmSplashBtn.addEventListener("click", openSplashModal);
+  const comicSplashOv = document.getElementById("comicSplashOverlay");
+  if (comicSplashOv) comicSplashOv.addEventListener("click", dismissComicSplash);
   const gmBackupQuickBtn = document.getElementById("gmBackupQuickBtn");
   if (gmBackupQuickBtn) gmBackupQuickBtn.addEventListener("click", exportFullCampaignBackup);
   const sheetEditHeroBtn = document.getElementById("sheetEditHeroBtn");
@@ -2173,6 +2475,7 @@
     getPendingPlayerUsers,
     getExpectedPinForRole,
     openTeamManeuversModal,
+    openSplashModal,
     isNpcInDossier,
     toggleNpcDossier,
     applySceneAudio,

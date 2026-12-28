@@ -2169,38 +2169,57 @@
   }
 
   function tokenListHtml() {
+    const q = String(M.tokenSearch || "").trim().toLowerCase();
     const list = Object.values(M.tokens)
       .filter(isTokenVisible)
+      .filter((t) => !q || t.label.toLowerCase().includes(q) || (t.npcType || "").toLowerCase().includes(q))
       .sort((a, b) => {
         const order = { player: 0, npc: 1, template: 2 };
         return order[a.kind] !== order[b.kind] ? order[a.kind] - order[b.kind] : a.label.localeCompare(b.label);
       });
+    const searchHtml = `<input type="search" id="mapTokenSearchIn" class="init-input map-tk-search" placeholder="Filtrar tokens..." value="${esc(M.tokenSearch || "")}" />`;
     if (!list.length) {
-      return `<div class="map-muted">Nenhum token ou molde no mapa ainda.</div>`;
+      return `${searchHtml}<div class="map-muted">${q ? "Nenhum token corresponde à busca." : "Nenhum token ou molde no mapa ainda."}</div>`;
     }
-    return list
-      .map((t) => {
-        if (t.kind === "template") {
+    return (
+      searchHtml +
+      list
+        .map((t) => {
+          if (t.kind === "template") {
+            return `
+              <button type="button" class="map-token-row${t.hiddenFromPlayers ? " is-hidden" : ""}" data-pick-token="${esc(t.id)}">
+                <span class="map-token-row-dot kind-template"></span>
+                <span class="map-token-row-name">${t.shape === "cone" ? "◤" : "◎"} ${esc(t.label)}</span>
+                <span class="map-token-row-hp">${t.radius} esp.</span>
+              </button>`;
+          }
+          const v = getTokenVitals(t);
+          const showNum = isGM() || (t.kind === "player" && t.refId === myCharId());
           return `
             <button type="button" class="map-token-row${t.hiddenFromPlayers ? " is-hidden" : ""}" data-pick-token="${esc(t.id)}">
-              <span class="map-token-row-dot kind-template"></span>
-              <span class="map-token-row-name">${t.shape === "cone" ? "◤" : "◎"} ${esc(t.label)}</span>
-              <span class="map-token-row-hp">${t.radius} esp.</span>
+              <span class="map-token-row-dot kind-${t.kind}"></span>
+              <span class="map-token-row-name">${esc(t.label)}</span>
+              <span class="map-token-row-hp">${showNum ? `${v.hp}/${v.hpMax}` : esc(publicHealthLabel(v))}${t.hiddenFromPlayers ? " • oculto" : ""}</span>
             </button>`;
-        }
-        const v = getTokenVitals(t);
-        const showNum = isGM() || (t.kind === "player" && t.refId === myCharId());
-        return `
-          <button type="button" class="map-token-row${t.hiddenFromPlayers ? " is-hidden" : ""}" data-pick-token="${esc(t.id)}">
-            <span class="map-token-row-dot kind-${t.kind}"></span>
-            <span class="map-token-row-name">${esc(t.label)}</span>
-            <span class="map-token-row-hp">${showNum ? `${v.hp}/${v.hpMax}` : esc(publicHealthLabel(v))}${t.hiddenFromPlayers ? " • oculto" : ""}</span>
-          </button>`;
-      })
-      .join("");
+        })
+        .join("")
+    );
   }
 
   function bindTokenList() {
+    const searchEl = $("mapTokenSearchIn");
+    if (searchEl) {
+      searchEl.addEventListener("input", () => {
+        M.tokenSearch = searchEl.value || "";
+        const pos = searchEl.selectionStart;
+        renderOverviewPanel();
+        const nextIn = $("mapTokenSearchIn");
+        if (nextIn) {
+          nextIn.focus();
+          try { nextIn.setSelectionRange(pos, pos); } catch (e) {}
+        }
+      });
+    }
     sidePanel.querySelectorAll("[data-pick-token]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const t = M.tokens[btn.dataset.pickToken];
@@ -2209,6 +2228,21 @@
         centerOnToken(t);
       });
     });
+  }
+
+  function focusTokenByName(name, charId = "") {
+    const list = Object.values(M.tokens).filter((t) => t.kind !== "template" && isTokenVisible(t));
+    let found = null;
+    if (charId) found = list.find((t) => t.kind === "player" && t.refId === charId);
+    if (!found && name) {
+      const target = normalizeName(name);
+      found = list.find((t) => normalizeName(t.label) === target) || list.find((t) => normalizeName(t.label).includes(target) || target.includes(normalizeName(t.label)));
+    }
+    if (!found) return false;
+    G.showView("map");
+    selectToken(found.id);
+    requestAnimationFrame(() => centerOnToken(found));
+    return true;
   }
 
   function renderTemplatePanel(t) {
@@ -3086,6 +3120,7 @@
     },
     refreshSide: () => renderSideIfIdle(),
     placeHeroes,
+    focusTokenByName,
     projectPowerOnGrid,
     clearPowerOverlay: () => {
       M.powerOverlay = null;

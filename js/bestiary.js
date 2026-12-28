@@ -365,11 +365,11 @@
         </div>
         <div class="bst-card-stats">${esc(statsStr)}${atkCount ? ` • ${atkCount} ${atkCount === 1 ? "ataque" : "ataques"}` : ""}</div>
         <div class="bst-card-actions">
-          <button type="button" class="small-btn accent" data-bst-spawn="${esc(npc.id)}" title="Criar token único no mapa e adicionar à Iniciativa">▦ Mapa + Init</button>
-          <button type="button" class="small-btn" data-bst-roll="${esc(npc.id)}" title="Rolar ataque d616 com cálculo de dano">🎲 Atacar</button>
-          <button type="button" class="small-btn ${inDossier ? "accent" : ""}" data-bst-dossier="${esc(npc.id)}" title="Revelar/Ocultar resumo público deste NPC no Dossiê do Grupo">${inDossier ? "✓ Dossiê" : "👁 Dossiê"}</button>
-          <button type="button" class="small-btn" data-bst-edit="${esc(npc.id)}" title="Editar ficha">✎</button>
-          <button type="button" class="small-btn" data-bst-dup="${esc(npc.id)}" title="Duplicar NPC">⧉</button>
+          <button type="button" class="small-btn accent" data-bst-spawn="${esc(npc.id)}" title="Criar token único no mapa e adicionar à Iniciativa">+ Mapa &amp; Init</button>
+          <button type="button" class="small-btn" data-bst-roll="${esc(npc.id)}" title="Rolar ataque d616 com cálculo de dano">Atacar</button>
+          <button type="button" class="small-btn ${inDossier ? "accent" : ""}" data-bst-dossier="${esc(npc.id)}" title="Revelar/Ocultar resumo público deste NPC no Dossiê do Grupo">${inDossier ? "No Dossiê" : "Dossiê"}</button>
+          <button type="button" class="small-btn" data-bst-edit="${esc(npc.id)}" title="Editar ficha">Editar</button>
+          <button type="button" class="small-btn" data-bst-dup="${esc(npc.id)}" title="Duplicar NPC">Copiar</button>
           <button type="button" class="small-btn danger" data-bst-del="${esc(npc.id)}" title="Excluir NPC">×</button>
         </div>
       `;

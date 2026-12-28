@@ -851,6 +851,12 @@
         }
       };
 
+      const CORE_CHAR_IDS = ["loki", "ciclope", "wanda"];
+      const ORIGINAL_CORE_CHARS = {};
+      CORE_CHAR_IDS.forEach((cid) => {
+        ORIGINAL_CORE_CHARS[cid] = JSON.parse(JSON.stringify(CHARACTERS[cid]));
+      });
+
       /* ==========================================================================
          2. MOTOR OFICIAL DE CÁLCULO DE DANO (MARVEL MULTIVERSE RPG — d616)
          ========================================================================== */
@@ -1273,12 +1279,28 @@
         sheetStage.classList.add("has-custom-bg");
       }
 
+      function applyPortraitFraming(imgEl, def) {
+        if (!imgEl) return;
+        const zoom = def && typeof def.portraitZoom === "number" ? def.portraitZoom : 100;
+        const posY = def && typeof def.portraitPosY === "number" ? def.portraitPosY : 16;
+        if (def && (def.isDynamicSlot || def.hasCustomFraming)) {
+          imgEl.style.objectPosition = `50% ${posY}%`;
+          imgEl.style.transform = zoom !== 100 ? `scale(${(zoom / 100).toFixed(2)})` : "";
+          imgEl.style.transformOrigin = `50% ${posY}%`;
+        } else {
+          imgEl.style.objectPosition = "";
+          imgEl.style.transform = "";
+          imgEl.style.transformOrigin = "";
+        }
+      }
+
       function applyResolvedPortraitToMenu(charId, url) {
         const menuArt = document.querySelector(`[data-menu-art="${charId}"]`);
         const menuImg = document.querySelector(`[data-menu-img="${charId}"]`);
         if (!menuArt || !menuImg) return;
         if (url) {
           menuImg.src = url;
+          applyPortraitFraming(menuImg, CHARACTERS[charId]);
           menuArt.classList.add("has-custom-portrait");
         } else {
           menuImg.removeAttribute("src");
@@ -1296,6 +1318,7 @@
         const portraitUrl = resolvedAssets.portraits[charId];
         if (portraitUrl) {
           portraitCustomImg.src = portraitUrl;
+          applyPortraitFraming(portraitCustomImg, CHARACTERS[charId]);
           portraitStage.classList.add("has-custom-portrait");
         } else {
           portraitCustomImg.removeAttribute("src");
@@ -1965,6 +1988,113 @@
         emitCoreEvent("roster-updated", { charId, removed: true });
       }
 
+      function applyHeroOverride(charId, raw, silentRefresh = false) {
+        if (!CORE_CHAR_IDS.includes(charId) || !ORIGINAL_CORE_CHARS[charId] || !raw || typeof raw !== "object") return;
+        const orig = JSON.parse(JSON.stringify(ORIGINAL_CORE_CHARS[charId]));
+        const firstName = String(raw.firstName != null && String(raw.firstName).trim() ? raw.firstName : orig.firstName)
+          .trim()
+          .toUpperCase()
+          .slice(0, 24);
+        const lastName = String(raw.lastName != null ? raw.lastName : orig.lastName)
+          .trim()
+          .toUpperCase()
+          .slice(0, 32);
+        const fullName = lastName ? `${firstName} (${lastName})` : firstName;
+        const rank = Math.max(1, Math.min(6, Number(raw.rank) || orig.rank || 4));
+        const origin = raw.origin || orig.origin || "";
+        const occupation = raw.occupation || orig.occupation || "";
+        const menuSub =
+          raw.menuSub && String(raw.menuSub).trim()
+            ? String(raw.menuSub).trim().toUpperCase().slice(0, 56)
+            : origin || occupation
+              ? `${lastName ? lastName + " • " : ""}${origin}${occupation ? " • " + occupation : ""}`.toUpperCase().slice(0, 56)
+              : orig.menuSub;
+
+        const rawAttrs = raw.attributes && typeof raw.attributes === "object" ? raw.attributes : null;
+        const attributes = orig.attributes.map((a) => {
+          const ab = rawAttrs && rawAttrs[a.id] != null ? Math.max(-3, Math.min(9, Number(rawAttrs[a.id]) || 0)) : a.ability;
+          return {
+            ...a,
+            ability: ab,
+            defense: 10 + ab,
+            nonCombat: ab
+          };
+        });
+        const attrById = (id) => {
+          const found = attributes.find((a) => a.id === id);
+          return found ? found.ability : 0;
+        };
+        const shortStats = `C:${attrById("melee")} • A:${attrById("agility")} • R:${attrById("resilience")} • V:${attrById("vigilance")} • E:${attrById("ego")} • L:${attrById("logic")}`;
+        const saudeMax = Math.max(10, Number(raw.saudeMax) || Math.max(10, attrById("resilience") * 30));
+        const focusMax = Math.max(10, Number(raw.focusMax) || Math.max(10, attrById("vigilance") * 30));
+
+        CHARACTERS[charId] = {
+          ...orig,
+          firstName,
+          lastName,
+          fullName,
+          gmTitle: firstName,
+          menuSub,
+          shortStats,
+          rank,
+          origin,
+          occupation,
+          portraitUrl: sanitizeTokenUrl(raw.portraitUrl || ""),
+          portraitZoom: Math.max(100, Math.min(220, Number(raw.portraitZoom) || 100)),
+          portraitPosY: Math.max(0, Math.min(70, Number(raw.portraitPosY != null ? raw.portraitPosY : 16))),
+          hasCustomFraming: Boolean(raw.hasCustomFraming),
+          hasHeroOverride: true,
+          defaultVitals: {
+            ...orig.defaultVitals,
+            saudeMax,
+            focusMax
+          },
+          attributes
+        };
+
+        const c = charStates[charId];
+        if (c) {
+          c.saudeMax = saudeMax;
+          c.focusMax = focusMax;
+        }
+
+        resolvePortraitForChar(charId);
+        if (!silentRefresh) {
+          buildMenuRoster();
+          buildGmPartyCards();
+          updateMenuRestrictions();
+          syncCharUI(charId, false);
+          if (state.activeCharId === charId && state.activeView === "sheet") {
+            renderActiveSheet();
+          }
+          emitCoreEvent("roster-updated", { charId, override: true });
+        }
+      }
+
+      function resetHeroOverride(charId, silentRefresh = false) {
+        if (!CORE_CHAR_IDS.includes(charId) || !ORIGINAL_CORE_CHARS[charId]) return;
+        if (!CHARACTERS[charId] || !CHARACTERS[charId].hasHeroOverride) return;
+        const orig = JSON.parse(JSON.stringify(ORIGINAL_CORE_CHARS[charId]));
+        CHARACTERS[charId] = orig;
+        const c = charStates[charId];
+        if (c) {
+          c.rank = orig.rank || 4;
+          c.saudeMax = orig.defaultVitals.saudeMax;
+          c.focusMax = orig.defaultVitals.focusMax;
+        }
+        resolvePortraitForChar(charId);
+        if (!silentRefresh) {
+          buildMenuRoster();
+          buildGmPartyCards();
+          updateMenuRestrictions();
+          syncCharUI(charId, false);
+          if (state.activeCharId === charId && state.activeView === "sheet") {
+            renderActiveSheet();
+          }
+          emitCoreEvent("roster-updated", { charId, overrideReset: true });
+        }
+      }
+
       /* ==========================================================================
          8. RENDERIZAÇÃO DO MENU PRINCIPAL & MONITOR DO ESCUDO DO MESTRE
          ========================================================================== */
@@ -2164,7 +2294,7 @@
                 </div>
               </div>
               <div style="display:flex; gap:5px; flex-shrink:0;">
-                ${def.isDynamicSlot ? `<button type="button" class="small-btn" data-gm-edit-slot="${charId}" title="Editar herói customizado">✎</button>` : ""}
+                <button type="button" class="small-btn" data-gm-edit-slot="${charId}" title="Editar ficha do herói">✎</button>
                 <button type="button" class="small-btn" data-gm-token-cfg="${charId}" title="Configurar link do token quadrado no Grid">◼ Token</button>
                 <button type="button" class="small-btn" data-gm-open="${charId}">Ficha</button>
               </div>
@@ -2566,6 +2696,16 @@
           if (window.GrimorioSfx) {
             if (c.saude < prevSaude || c.focus < prevFocus) window.GrimorioSfx.play("damage");
             else if (c.saude > prevSaude || c.focus > prevFocus) window.GrimorioSfx.play("heal");
+          }
+        }
+
+        if (tookDamage && charId === state.activeCharId && state.activeView === "sheet") {
+          sheetStage.classList.remove("is-hit-flash");
+          void sheetStage.offsetWidth;
+          sheetStage.classList.add("is-hit-flash");
+          setTimeout(() => sheetStage.classList.remove("is-hit-flash"), 420);
+          if (window.GrimorioComicsBg && typeof window.GrimorioComicsBg.pulse === "function") {
+            window.GrimorioComicsBg.pulse("damage");
           }
         }
 
@@ -3386,11 +3526,33 @@
             btn.className = `power-item-btn${power.signature ? " is-signature" : ""}`;
             const costTag = power.cost > 0 ? `<span class="power-mini-cost">${power.cost}F</span>` : "";
             const concTag = power.usesConcentration || power.conc ? `<span class="power-mini-conc" title="Exige Concentração">C</span>` : "";
-            const noteTag = power.personalNote ? `<span class="power-mini-note" title="${escapeHtml(power.personalNote)}">✎</span>` : "";
+            const noteTag = power.personalNote ? `<span class="power-mini-note" title="${escapeHtml(power.personalNote)}">•</span>` : "";
+            const actShort = (() => {
+              const a = String(power.action || "").toLowerCase();
+              if (!a) return "";
+              if (a.includes("reaç") || a.includes("reac")) return a.includes("padr") ? "Pad/Reaç" : "Reação";
+              if (a.includes("mov")) return "Mov.";
+              if (a.includes("perm")) return "Perm.";
+              if (a.includes("narr")) return "Narr.";
+              if (a.includes("padr")) return "Padrão";
+              return "";
+            })();
+            const rngShort = (() => {
+              const g = power.grid;
+              const rnk = (charStates[charId] && charStates[charId].rank) || 4;
+              if (g) {
+                const sp = g.rangePerRank ? g.rangePerRank * rnk : g.rangeSpaces || 0;
+                if (sp > 0) return `${sp}c`;
+                if (g.areaRadiusPerRank || g.areaRadius) return `r${g.areaRadiusPerRank ? g.areaRadiusPerRank * rnk : g.areaRadius}c`;
+              }
+              return "";
+            })();
+            const tacStr = [actShort, rngShort].filter(Boolean).join(" · ");
+            const tacTag = tacStr ? `<span class="power-mini-tac" title="Resumo tático (Ação · Alcance em casas)">${escapeHtml(tacStr)}</span>` : "";
             btn.innerHTML = `
               <span class="power-icon" aria-hidden="true">${ICONS[power.iconKey || group.iconKey] || ICONS.star}</span>
               <span class="power-item-label">${escapeHtml(power.name)}</span>
-              <span class="power-item-chips">${power.signature ? `<span class="power-sig-badge">★</span>` : ""}${concTag}${costTag}${noteTag}</span>
+              <span class="power-item-chips">${tacTag}${power.signature ? `<span class="power-sig-badge">★</span>` : ""}${concTag}${costTag}${noteTag}</span>
             `;
             btn.addEventListener("click", () => openPowerModal(power, group));
             rowWrap.appendChild(btn);
@@ -5113,9 +5275,15 @@
         pushGmStateToCloud,
         pushPresenceToCloud,
         openCharacterSheet,
+        openAttributeModal,
+        openPowerModal,
         openKarmaModal,
         registerDynamicCharacter,
         unregisterDynamicCharacter,
+        applyHeroOverride,
+        resetHeroOverride,
+        CORE_CHAR_IDS,
+        ORIGINAL_CORE_CHARS,
         attachCharCloudListener,
         buildMenuRoster,
         buildGmPartyCards,

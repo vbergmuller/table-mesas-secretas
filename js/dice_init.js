@@ -223,6 +223,16 @@
         if (res.isFantastic) {
           overlay.classList.add("is-fantastic");
           dMEl.classList.add("is-marvel-m");
+          if (window.GrimorioComicsBg && typeof window.GrimorioComicsBg.pulse === "function") {
+            window.GrimorioComicsBg.pulse(res.isUltimateFantastic ? "ultimate" : "fantastic");
+          }
+          const sh = document.getElementById("sheetStage");
+          if (sh && !sh.classList.contains("view-hidden")) {
+            sh.classList.remove("is-fantastic-flash");
+            void sh.offsetWidth;
+            sh.classList.add("is-fantastic-flash");
+            setTimeout(() => sh.classList.remove("is-fantastic-flash"), 560);
+          }
         }
         if (res.isUltimateFantastic) {
           overlay.classList.add("is-ultimate");
@@ -642,7 +652,24 @@
   }
 
   function bindInitListEvents(container, allowGmControls) {
-    if (!allowGmControls || !container) return;
+    if (!container) return;
+
+    // Clique duplo em qualquer combatente centraliza o token dele no Grid de Batalha
+    container.querySelectorAll("[data-init-row]").forEach((row) => {
+      row.title = "Clique duplo para centralizar este token na Mesa Tática";
+      row.addEventListener("dblclick", (e) => {
+        if (e.target.closest("button")) return;
+        const id = row.dataset.initRow;
+        const entry = (G.state.gmInitiative || []).find((i) => i.id === id);
+        if (!entry) return;
+        if (window.GrimorioMap && typeof window.GrimorioMap.focusTokenByName === "function") {
+          const ok = window.GrimorioMap.focusTokenByName(entry.name, entry.charId);
+          if (!ok) G.showToast(`Nenhum token encontrado no mapa para "${entry.name}".`);
+        }
+      });
+    });
+
+    if (!allowGmControls) return;
 
     container.querySelectorAll("[data-init-up]").forEach((btn) => {
       btn.addEventListener("click", () => moveInitItem(btn.dataset.initUp, -1));
