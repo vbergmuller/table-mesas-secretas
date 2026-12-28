@@ -1,10 +1,10 @@
 /* ==========================================================================
-   GRIMÓRIO EDITORIAL — REPAGINAÇÃO TOTAL UI/UX (FULL-SCREEN PC + MOBILE)
+   GRIMÓRIO EDITORIAL — REVISÃO COMPLETA DE PROPORÇÕES, ESPAÇO & ESTÉTICA
    --------------------------------------------------------------------------
-   • Fonte principal local: OptimusPrinceps (anexada pelo usuário)
-   • Estética editorial sombria, calma e autoral (zero visual de IA/neon)
-   • 100% tela cheia no PC (sem caixa 1280×720) + barra inferior no celular
-   • 1 única barra de navegação unificada (elimina dezenas de botões soltos)
+   • Corrige o corte de 54px no rodapé (position: fixed; inset: var(--shell-h) 0 0 0)
+   • Elimina zonas mortas em telas largas e apertos em notebooks (1366×768 até 4K)
+   • Restaura a identidade luxuosa da Ficha com Fundo.png esmeralda + OptimusPrinceps
+   • Mantém 1 única barra de navegação (PC topo + Mobile inferior)
    ========================================================================== */
 
 @font-face {
@@ -25,36 +25,39 @@
 
 :root {
   --font-display: "OptimusPrinceps", "Cinzel", Georgia, serif;
+  --font-sheet: "OptimusPrinceps", "Cinzel", Georgia, serif;
+  --font-sheet-bold: "OptimusPrinceps", "Cinzel", Georgia, serif;
   --font-ui: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 
-  /* Paleta Editorial Sóbria — Obsidiana Fosca + Esmeralda Contida + Latão Antigo */
-  --ux-bg: #0a0c0f;
-  --ux-bar: #0f1216;
-  --ux-surface: #13171d;
-  --ux-surface-2: #181d24;
-  --ux-inset: #0d1014;
+  /* Paleta Editorial Sóbria — Obsidiana + Esmeralda Profundo + Latão Antigo */
+  --ux-bg: #090c0e;
+  --ux-bar: #0e1215;
+  --ux-surface: #12171c;
+  --ux-surface-2: #171d24;
+  --ux-inset: #0c1013;
 
   --ux-line: rgba(255, 255, 255, 0.08);
-  --ux-line-strong: rgba(255, 255, 255, 0.15);
+  --ux-line-strong: rgba(255, 255, 255, 0.14);
+  --ux-line-emerald: rgba(58, 190, 126, 0.3);
 
-  --ux-text: #ebeef2;
-  --ux-text-dim: #9aa4b2;
-  --ux-text-muted: #6c7684;
+  --ux-text: #eef1f4;
+  --ux-text-dim: #9aa5b2;
+  --ux-text-muted: #6c7785;
 
   --ux-emerald: #2ea873;
-  --ux-emerald-bright: #5ad49d;
-  --ux-emerald-soft: rgba(46, 168, 115, 0.12);
+  --ux-emerald-bright: #67dca4;
+  --ux-emerald-soft: rgba(46, 168, 115, 0.13);
   --ux-emerald-line: rgba(46, 168, 115, 0.38);
 
-  --ux-brass: #cfa55b;
-  --ux-brass-soft: rgba(207, 165, 91, 0.12);
-  --ux-brass-line: rgba(207, 165, 91, 0.36);
+  --ux-brass: #d4aa5c;
+  --ux-brass-soft: rgba(212, 170, 92, 0.12);
+  --ux-brass-line: rgba(212, 170, 92, 0.38);
 
   --ux-crimson: #d94c5f;
   --ux-crimson-soft: rgba(217, 76, 95, 0.12);
 
-  /* Sincroniza variáveis legadas usadas por módulos */
+  /* Sincroniza tokens legados */
   --bg-base: var(--ux-bg);
   --bg-right: var(--ux-surface);
   --surface-panel: var(--ux-surface);
@@ -62,7 +65,7 @@
   --border-crisp: var(--ux-line-strong);
   --border-subtle: var(--ux-line);
   --brand-500: var(--ux-emerald);
-  --brand-600: #24885c;
+  --brand-600: #1f744e;
   --brand-400: var(--ux-emerald-bright);
   --accent-bright: var(--ux-emerald-bright);
   --amber: var(--ux-brass);
@@ -75,18 +78,23 @@
   --comic-shadow: none;
   --comic-shadow-lg: none;
 
-  --shell-h: 54px;
+  --shell-h: 52px;
 }
 
-/* Remove texturas barulhentas de fundo e sombras artificiais */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
 html,
 body {
   margin: 0;
   padding: 0;
   width: 100%;
   height: 100%;
-  background: var(--ux-bg) !important;
-  background-image: radial-gradient(ellipse 80% 55% at 50% -10%, rgba(46, 168, 115, 0.06), transparent 70%) !important;
+  background-color: var(--ux-bg) !important;
+  background-image: radial-gradient(ellipse 80% 50% at 50% -8%, rgba(46, 168, 115, 0.07), transparent 68%) !important;
   color: var(--ux-text);
   font-family: var(--font-ui);
   -webkit-font-smoothing: antialiased;
@@ -96,6 +104,22 @@ body {
 body::before,
 body::after {
   display: none !important;
+}
+
+/* Scrollbars finas e discretas em todo o site */
+*::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+*::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
+}
+*::-webkit-scrollbar-thumb:hover {
+  background: rgba(46, 168, 115, 0.5);
 }
 
 /* ==========================================================================
@@ -111,10 +135,10 @@ body::after {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  padding: 0 22px;
-  background: rgba(15, 18, 22, 0.96);
-  border-top: 2px solid rgba(207, 165, 91, 0.35);
+  gap: 14px;
+  padding: 0 20px;
+  background: rgba(14, 18, 21, 0.96);
+  border-top: 2px solid rgba(212, 170, 92, 0.34);
   border-bottom: 1px solid var(--ux-line);
   backdrop-filter: blur(10px);
 }
@@ -122,14 +146,14 @@ body::after {
 .shell-left {
   display: flex;
   align-items: center;
-  gap: 24px;
+  gap: 20px;
   min-width: 0;
 }
 
 .shell-brand {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
+  gap: 9px;
   background: none;
   border: none;
   padding: 0;
@@ -141,7 +165,7 @@ body::after {
 
 .shell-brand-mark {
   color: var(--ux-brass);
-  font-size: 15px;
+  font-size: 14px;
   line-height: 1;
 }
 
@@ -153,15 +177,15 @@ body::after {
 
 .shell-brand-text strong {
   font-family: var(--font-display);
-  font-size: 18px;
+  font-size: 17px;
   font-weight: 600;
   letter-spacing: 0.14em;
-  color: #f5f6f8;
+  color: #f5f7f9;
 }
 
 .shell-brand-text small {
   font-family: var(--font-ui);
-  font-size: 9px;
+  font-size: 8.5px;
   font-weight: 600;
   letter-spacing: 0.22em;
   color: var(--ux-text-muted);
@@ -178,12 +202,12 @@ body::after {
 .shell-link {
   position: relative;
   height: 100%;
-  padding: 0 13px;
+  padding: 0 12px;
   background: transparent;
   border: none;
   color: var(--ux-text-dim);
   font-family: var(--font-display);
-  font-size: 13.5px;
+  font-size: 13px;
   font-weight: 600;
   letter-spacing: 0.08em;
   cursor: pointer;
@@ -203,8 +227,8 @@ body::after {
 .shell-link.active::after {
   content: "";
   position: absolute;
-  left: 12px;
-  right: 12px;
+  left: 10px;
+  right: 10px;
   bottom: 0;
   height: 2px;
   background: var(--ux-emerald);
@@ -221,11 +245,10 @@ body::after {
 .shell-right {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   flex-shrink: 0;
 }
 
-/* HUD de Combate e Utilidades integrados organicamente na barra */
 .combat-hud-bar.shell-hud-inline {
   position: static !important;
   inset: auto !important;
@@ -244,7 +267,7 @@ body::after {
   inset: auto !important;
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
   padding-left: 10px;
   border-left: 1px solid var(--ux-line);
 }
@@ -257,7 +280,7 @@ body::after {
   border: 1px solid var(--ux-line-strong);
   color: var(--ux-text);
   font-family: var(--font-ui);
-  font-size: 12px;
+  font-size: 11.5px;
   gap: 6px;
   box-shadow: none !important;
 }
@@ -303,7 +326,7 @@ body::after {
 
 .shell-util-inline .session-pill {
   height: 30px;
-  padding: 0 4px 0 10px;
+  padding: 0 4px 0 9px;
   border-radius: 3px;
   background: var(--ux-surface);
   border: 1px solid var(--ux-line);
@@ -314,7 +337,7 @@ body::after {
 
 .shell-util-inline .session-pill-logout {
   height: 22px;
-  padding: 0 8px;
+  padding: 0 7px;
   border-radius: 2px;
   border: 1px solid var(--ux-line);
   background: transparent;
@@ -337,7 +360,7 @@ body::after {
 }
 
 /* ==========================================================================
-   2. ELIMINAÇÃO DE TODOS OS BOTÕES DE NAVEGAÇÃO DUPLICADOS NAS TELAS
+   2. OCULTA BOTÕES DE NAVEGAÇÃO DUPLICADOS NAS TELAS
    ========================================================================== */
 .legacy-nav-hidden,
 .fab-dock,
@@ -373,42 +396,50 @@ body::after {
   display: none !important;
 }
 
-/* Substitui barras neon brilhantes por divisores editoriais finos */
 .glow-bar {
   height: 1px !important;
-  background: linear-gradient(90deg, rgba(207, 165, 91, 0.38) 0%, rgba(255, 255, 255, 0.08) 45%, transparent 100%) !important;
+  background: linear-gradient(90deg, rgba(212, 170, 92, 0.42) 0%, rgba(58, 190, 126, 0.25) 42%, transparent 100%) !important;
   box-shadow: none !important;
   opacity: 1 !important;
   margin: 0 !important;
+  flex-shrink: 0 !important;
 }
 
 /* ==========================================================================
-   3. VIEWPORT 100% TELA CHEIA (PC)
+   3. GEOMETRIA EXATA DO VIEWPORT (ZERO CORTE NO RODAPÉ EM QUALQUER MONITOR!)
    ========================================================================== */
 .stage-viewport {
-  position: relative;
-  width: 100vw !important;
-  height: 100vh !important;
+  position: fixed !important;
+  top: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  left: 0 !important;
+  width: auto !important;
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
   padding: 0 !important;
   margin: 0 !important;
   display: block !important;
   overflow: hidden !important;
+  background: transparent !important;
 }
 
 body.has-app-shell .stage-viewport {
-  margin-top: var(--shell-h) !important;
-  height: calc(100vh - var(--shell-h)) !important;
+  top: var(--shell-h) !important;
 }
 
 .stage-scaler {
   width: 100% !important;
   height: 100% !important;
+  min-height: 0 !important;
   transform: none !important;
   transform-origin: top left !important;
+  overflow: hidden !important;
 }
 
 /* ==========================================================================
-   4. TIPOGRAFIA OPTIMUSPRINCEPS E LIMPEZA DE BOTÕES / CARDS GERAIS
+   4. TIPOGRAFIA OPTIMUSPRINCEPS & CONTROLES REFINADOS
    ========================================================================== */
 h1,
 h2,
@@ -426,22 +457,22 @@ h3,
 .fc-title,
 .vital-header,
 .powers-header,
-.gm-panel-head h2 {
+.gm-panel-head h2,
+.map-side-head h2 {
   font-family: var(--font-display) !important;
   font-weight: 600 !important;
-  letter-spacing: 0.07em !important;
+  letter-spacing: 0.06em !important;
 }
 
 .menu-eyebrow {
   font-family: var(--font-ui) !important;
-  font-size: 10.5px !important;
+  font-size: 10px !important;
   font-weight: 600 !important;
   letter-spacing: 0.22em !important;
   color: var(--ux-brass) !important;
   text-transform: uppercase;
 }
 
-/* Botões calmos e refinados — sem brilho artificial */
 .small-btn,
 .menu-gm-btn,
 .menu-logout-btn,
@@ -467,7 +498,7 @@ h3,
 
 .small-btn:hover,
 .menu-logout-btn:hover {
-  background: #202630 !important;
+  background: #202731 !important;
   border-color: rgba(255, 255, 255, 0.28) !important;
 }
 
@@ -480,7 +511,7 @@ h3,
 
 .small-btn.accent:hover,
 .menu-gm-btn:hover {
-  background: rgba(46, 168, 115, 0.22) !important;
+  background: rgba(46, 168, 115, 0.24) !important;
   border-color: var(--ux-emerald) !important;
   color: #ffffff !important;
 }
@@ -510,7 +541,7 @@ h3,
 }
 
 /* ==========================================================================
-   5. TELA DE LOGIN — EDITORIAL FULL-SCREEN
+   5. TELA DE LOGIN — CENTRALIZADA E EQUILIBRADA
    ========================================================================== */
 .login-stage {
   width: 100% !important;
@@ -518,31 +549,31 @@ h3,
   max-width: none !important;
   border-radius: 0 !important;
   border: none !important;
-  background: radial-gradient(ellipse 65% 65% at 22% 45%, rgba(46, 168, 115, 0.08), transparent 65%), var(--ux-bg) !important;
+  background: radial-gradient(ellipse 60% 60% at 25% 45%, rgba(46, 168, 115, 0.1), transparent 65%), var(--ux-bg) !important;
   box-shadow: none !important;
-  padding: 40px 6vw !important;
+  padding: 36px 6vw !important;
   display: grid;
-  grid-template-columns: minmax(340px, 1fr) minmax(380px, 500px) !important;
-  gap: 56px !important;
+  grid-template-columns: minmax(320px, 1fr) minmax(380px, 490px) !important;
+  gap: 52px !important;
   align-items: center !important;
   overflow-y: auto !important;
 }
 
 .login-hero {
-  max-width: 560px;
+  max-width: 540px;
   justify-self: end;
 }
 
 .login-hero-title {
-  font-size: clamp(42px, 4.4vw, 66px) !important;
-  line-height: 1.04 !important;
+  font-size: clamp(38px, 4vw, 60px) !important;
+  line-height: 1.06 !important;
   color: #f6f7f9 !important;
-  margin: 10px 0 18px !important;
+  margin: 10px 0 16px !important;
   text-shadow: none !important;
 }
 
 .login-hero-desc {
-  font-size: 14.5px !important;
+  font-size: 14px !important;
   line-height: 1.65 !important;
   color: var(--ux-text-dim) !important;
 }
@@ -552,8 +583,8 @@ h3,
   border: 1px solid var(--ux-line-strong) !important;
   border-top: 2px solid var(--ux-brass) !important;
   border-radius: 4px !important;
-  padding: 28px !important;
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45) !important;
+  padding: 26px !important;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.48) !important;
 }
 
 .role-option-btn {
@@ -590,34 +621,38 @@ h3,
 }
 
 /* ==========================================================================
-   6. MENU PRINCIPAL (GALERIA DE HERÓIS FULL-WIDTH)
+   6. MENU PRINCIPAL — GALERIA DE HERÓIS COM ARTE ESMERALDA & PROPORÇÃO LIMPA
    ========================================================================== */
 .menu-stage {
   width: 100% !important;
   height: 100% !important;
+  max-width: 1480px !important;
+  margin: 0 auto !important;
   border: none !important;
   border-radius: 0 !important;
-  background: var(--ux-bg) !important;
+  background: transparent !important;
   box-shadow: none !important;
-  padding: 24px 36px 20px !important;
+  padding: 20px 32px 18px !important;
   display: flex;
   flex-direction: column !important;
-  gap: 18px !important;
+  gap: 16px !important;
+  overflow: hidden !important;
 }
 
 .menu-header {
   padding: 0 !important;
   align-items: flex-end !important;
+  flex-shrink: 0 !important;
 }
 
 .menu-title {
-  font-size: clamp(26px, 2.3vw, 34px) !important;
+  font-size: clamp(24px, 2.2vw, 32px) !important;
   color: #f4f6f8 !important;
   text-shadow: none !important;
 }
 
 .menu-status-pill {
-  background: transparent !important;
+  background: var(--ux-surface) !important;
   border: 1px solid var(--ux-line) !important;
   border-radius: 3px !important;
   color: var(--ux-text-dim) !important;
@@ -626,34 +661,40 @@ h3,
 }
 
 .roster-grid {
-  flex: 1 !important;
+  flex: 1 1 auto !important;
   min-height: 0 !important;
-  max-height: 660px;
-  margin: auto 0;
-  width: 100%;
+  max-height: 620px !important;
+  margin: auto 0 !important;
+  width: 100% !important;
   display: grid !important;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)) !important;
-  gap: 20px !important;
-  padding: 4px 0 !important;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)) !important;
+  gap: 18px !important;
+  padding: 2px 0 !important;
 }
 
 .roster-card {
   background: var(--ux-surface) !important;
-  border: 1px solid var(--ux-line) !important;
+  border: 1px solid var(--ux-line-strong) !important;
   border-radius: 4px !important;
-  box-shadow: none !important;
-  transition: transform 0.2s ease, border-color 0.2s ease !important;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.35) !important;
+  transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease !important;
 }
 
 .roster-card.available:hover {
   transform: translateY(-4px) !important;
   border-color: var(--ux-emerald-line) !important;
-  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45) !important;
+  box-shadow: 0 20px 44px rgba(0, 0, 0, 0.55) !important;
 }
 
+/* Fundo arquitetônico esmeralda sutil atrás dos retratos nos cards */
 .roster-card-art {
-  background: linear-gradient(180deg, #161c22 0%, #0d1014 100%) !important;
-  border-bottom: 1px solid var(--ux-line) !important;
+  background-color: #0d1912 !important;
+  background-image:
+    linear-gradient(180deg, rgba(10, 22, 15, 0.25) 0%, rgba(10, 14, 16, 0.72) 100%),
+    url("../Fundo.png") !important;
+  background-size: cover !important;
+  background-position: center !important;
+  border-bottom: 1px solid var(--ux-line-emerald) !important;
 }
 
 .roster-card-art::before {
@@ -661,7 +702,7 @@ h3,
 }
 
 .roster-card-badge {
-  background: rgba(15, 18, 22, 0.88) !important;
+  background: rgba(12, 16, 19, 0.9) !important;
   border: 1px solid var(--ux-brass-line) !important;
   color: var(--ux-brass) !important;
   font-family: var(--font-display) !important;
@@ -671,7 +712,7 @@ h3,
 }
 
 .roster-char-name {
-  font-size: 22px !important;
+  font-size: 21px !important;
   color: #f6f7f9 !important;
 }
 
@@ -682,28 +723,29 @@ h3,
 }
 
 .roster-cta {
-  background: transparent !important;
-  border: 1px solid var(--ux-line-strong) !important;
+  background: rgba(46, 168, 115, 0.08) !important;
+  border: 1px solid var(--ux-emerald-line) !important;
   border-radius: 3px !important;
-  color: var(--ux-text-dim) !important;
+  color: var(--ux-emerald-bright) !important;
   font-family: var(--font-display) !important;
-  font-size: 12px !important;
+  font-size: 11.5px !important;
   letter-spacing: 0.12em !important;
 }
 
 .roster-card.available:hover .roster-cta {
-  background: var(--ux-emerald-soft) !important;
-  border-color: var(--ux-emerald-line) !important;
-  color: var(--ux-emerald-bright) !important;
+  background: var(--ux-emerald) !important;
+  border-color: var(--ux-emerald-bright) !important;
+  color: #06140d !important;
 }
 
 .menu-footer {
   font-size: 11.5px !important;
   color: var(--ux-text-muted) !important;
+  flex-shrink: 0 !important;
 }
 
 /* ==========================================================================
-   7. FICHA DO PERSONAGEM — FULL-SCREEN EDITORIAL (2 COLUNAS RESPIRANDO)
+   7. FICHA DO PERSONAGEM — DESIGN EDITORIAL PREMIUM (FUNDO.PNG + EQUILÍBRIO)
    ========================================================================== */
 .sheet-stage {
   width: 100% !important;
@@ -711,53 +753,116 @@ h3,
   border: none !important;
   border-radius: 0 !important;
   box-shadow: none !important;
-  background: var(--ux-bg) !important;
+  background-color: #090d0b !important;
+  background-size: cover !important;
+  background-position: center !important;
   display: grid;
-  grid-template-columns: minmax(280px, 27vw) 1px 1fr !important;
-}
-
-.left-column {
-  background: #0b0e12 !important;
-  position: relative;
-  overflow: hidden;
-}
-
-.metal-divider {
-  width: 1px !important;
-  background: var(--ux-line) !important;
-  box-shadow: none !important;
-}
-
-.right-column {
-  background: var(--ux-bg) !important;
-  padding: 22px 32px 24px !important;
-  gap: 18px !important;
-  min-height: 0 !important;
+  grid-template-columns: clamp(320px, 31vw, 490px) 1px 1fr !important;
   overflow: hidden !important;
 }
 
+/* Coluna esquerda preserva a arte icônica sobre o vitral esmeralda Fundo.png */
+.left-column {
+  position: relative !important;
+  width: auto !important;
+  height: 100% !important;
+  background-color: #0c1912 !important;
+  background-image:
+    radial-gradient(ellipse 90% 70% at 50% 24%, rgba(62, 185, 118, 0.28) 0%, rgba(12, 32, 20, 0.45) 55%, rgba(8, 12, 14, 0.85) 100%),
+    url("../Fundo.png") !important;
+  background-size: cover !important;
+  background-position: center !important;
+  overflow: hidden !important;
+}
+
+.left-column::before {
+  opacity: 0.25 !important;
+}
+
+.left-column::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  background:
+    linear-gradient(90deg, transparent 74%, rgba(9, 13, 11, 0.88) 100%),
+    linear-gradient(180deg, rgba(9, 13, 11, 0.16) 0%, transparent 18%, transparent 78%, rgba(9, 13, 11, 0.92) 100%);
+}
+
 .left-column .portrait-stage {
+  position: relative !important;
+  width: 100% !important;
   height: 100% !important;
 }
 
 .left-column .portrait-custom-img {
+  position: relative !important;
+  z-index: 2 !important;
   width: 100% !important;
   height: 100% !important;
   object-fit: cover !important;
-  object-position: 50% 18% !important;
+  object-position: 50% 14% !important;
+  filter: drop-shadow(0 16px 32px rgba(0, 0, 0, 0.65));
+}
+
+.metal-divider {
+  width: 1px !important;
+  height: 100% !important;
+  background: linear-gradient(180deg, transparent 0%, rgba(212, 170, 92, 0.35) 18%, rgba(58, 190, 126, 0.32) 82%, transparent 100%) !important;
+  box-shadow: none !important;
+}
+
+/* Coluna direita: preenche suavemente com atmosfera esmeralda-obsidiana e padding equilibrado */
+.right-column {
+  position: relative !important;
+  width: 100% !important;
+  height: 100% !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  padding: 20px clamp(22px, 3vw, 44px) 22px !important;
+  background:
+    radial-gradient(ellipse 60% 45% at 85% 8%, rgba(46, 168, 115, 0.08) 0%, transparent 70%),
+    linear-gradient(180deg, rgba(11, 16, 14, 0.94) 0%, rgba(9, 12, 14, 0.98) 100%) !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 16px !important;
+  overflow: hidden !important;
 }
 
 .sheet-header {
-  gap: 24px !important;
-  padding-bottom: 14px !important;
-  border-bottom: 1px solid var(--ux-line) !important;
+  width: 100% !important;
+  max-width: 1260px !important;
+  margin: 0 auto !important;
+  display: flex !important;
+  align-items: flex-start !important;
+  justify-content: space-between !important;
+  gap: 20px !important;
+  padding-bottom: 12px !important;
+  border-bottom: 1px solid rgba(58, 190, 126, 0.22) !important;
+  flex-shrink: 0 !important;
+}
+
+.identity-block {
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 5px !important;
+}
+
+.char-name-row {
+  display: flex !important;
+  align-items: baseline !important;
+  flex-wrap: wrap !important;
+  gap: 10px 14px !important;
 }
 
 .char-first-name {
-  font-size: clamp(32px, 3vw, 48px) !important;
-  line-height: 1 !important;
-  color: #f6f7f9 !important;
-  text-shadow: none !important;
+  font-size: clamp(32px, 3.1vw, 48px) !important;
+  line-height: 0.98 !important;
+  color: #f6f8f9 !important;
+  text-shadow: 0 2px 18px rgba(46, 168, 115, 0.18) !important;
 }
 
 #sheetStage[data-char="wanda"] .char-first-name {
@@ -765,27 +870,32 @@ h3,
 }
 
 .char-last-name {
-  font-family: var(--font-ui) !important;
-  font-size: 12px !important;
-  font-weight: 500 !important;
-  letter-spacing: 0.2em !important;
-  color: var(--ux-text-muted) !important;
+  font-family: var(--font-display) !important;
+  font-size: 13px !important;
+  font-weight: 400 !important;
+  letter-spacing: 0.18em !important;
+  color: var(--ux-text-dim) !important;
 }
 
 .sheet-rank-pill {
+  align-self: center !important;
+  padding: 3px 9px !important;
   background: var(--ux-brass-soft) !important;
   border: 1px solid var(--ux-brass-line) !important;
   color: var(--ux-brass) !important;
   font-family: var(--font-display) !important;
-  font-size: 11.5px !important;
-  letter-spacing: 0.1em !important;
+  font-size: 11px !important;
+  letter-spacing: 0.12em !important;
   border-radius: 2px !important;
 }
 
+/* Barra única e compacta de ações da ficha (sem quebrar em 2 linhas feias) */
 .traits-row {
-  margin-top: 10px !important;
-  gap: 6px !important;
+  margin-top: 6px !important;
+  display: flex !important;
+  align-items: center !important;
   flex-wrap: wrap !important;
+  gap: 6px !important;
 }
 
 .trait-star {
@@ -794,22 +904,24 @@ h3,
 
 .trait-btn,
 .conc-btn {
-  height: 30px !important;
-  padding: 0 11px !important;
+  height: 28px !important;
+  padding: 0 10px !important;
   border-radius: 3px !important;
-  background: var(--ux-surface) !important;
-  border: 1px solid var(--ux-line-strong) !important;
+  background: rgba(20, 27, 25, 0.85) !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
   color: var(--ux-text-dim) !important;
-  font-family: var(--font-ui) !important;
-  font-size: 11.5px !important;
+  font-family: var(--font-display) !important;
+  font-size: 11px !important;
   font-weight: 600 !important;
-  letter-spacing: 0.04em !important;
+  letter-spacing: 0.08em !important;
   box-shadow: none !important;
+  white-space: nowrap !important;
 }
 
 .trait-btn:hover,
 .conc-btn:hover {
   border-color: var(--ux-emerald-line) !important;
+  background: rgba(46, 168, 115, 0.12) !important;
   color: #ffffff !important;
 }
 
@@ -820,47 +932,122 @@ h3,
 }
 
 .vitals-group {
-  gap: 12px !important;
+  display: flex !important;
+  gap: 10px !important;
+  flex-shrink: 0 !important;
 }
 
 .vital-box {
-  width: 158px !important;
-  background: var(--ux-surface) !important;
-  border: 1px solid var(--ux-line-strong) !important;
+  width: 152px !important;
+  background: #101715 !important;
+  border: 1px solid rgba(58, 190, 126, 0.32) !important;
   border-radius: 4px !important;
-  box-shadow: none !important;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.35) !important;
 }
 
 .vital-header {
   font-size: 11px !important;
   letter-spacing: 0.16em !important;
   background: rgba(255, 255, 255, 0.03) !important;
-  border-bottom: 1px solid var(--ux-line) !important;
+  border-bottom: 1px solid rgba(58, 190, 126, 0.18) !important;
   color: var(--ux-text-dim) !important;
 }
 
+/* Corpo da Ficha: 2 colunas equilibradas que se adaptam a QUALQUER altura de tela */
 .sheet-body {
-  display: grid !important;
-  grid-template-columns: minmax(300px, 345px) 1fr !important;
-  gap: 24px !important;
-  flex: 1 !important;
+  width: 100% !important;
+  max-width: 1260px !important;
+  margin: 0 auto !important;
+  flex: 1 1 auto !important;
   min-height: 0 !important;
+  display: grid !important;
+  grid-template-columns: minmax(330px, 1.02fr) minmax(350px, 0.98fr) !important;
+  gap: 22px !important;
+  align-items: stretch !important;
 }
 
-.attr-table-frame,
+.attributes-panel,
 .powers-box {
-  background: var(--ux-surface) !important;
-  border: 1px solid var(--ux-line) !important;
+  min-height: 0 !important;
+  height: 100% !important;
+  max-height: 100% !important;
+  display: flex !important;
+  flex-direction: column !important;
+}
+
+.attr-headers {
+  background: rgba(20, 29, 25, 0.95) !important;
+  border: 1px solid rgba(58, 190, 126, 0.25) !important;
+  border-bottom: 1px solid rgba(58, 190, 126, 0.45) !important;
+  border-radius: 4px 4px 0 0 !important;
+  flex-shrink: 0 !important;
+}
+
+.attr-col-btn {
+  font-family: var(--font-display) !important;
+  font-size: 11px !important;
+  letter-spacing: 0.12em !important;
+  color: var(--ux-emerald-bright) !important;
+}
+
+.attr-table-frame {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  background: rgba(15, 20, 22, 0.9) !important;
+  border: 1px solid rgba(58, 190, 126, 0.22) !important;
+  border-top: none !important;
+  border-radius: 0 0 4px 4px !important;
+  box-shadow: none !important;
+  overflow-y: auto !important;
+}
+
+.attr-rows {
+  height: 100% !important;
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: space-between !important;
+}
+
+.attr-row {
+  flex: 1 1 0 !important;
+  min-height: 54px !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06) !important;
+  transition: background 0.15s ease, border-left-color 0.15s ease !important;
+}
+
+.attr-row:last-child {
+  border-bottom: none !important;
+}
+
+.attr-row:hover {
+  background: rgba(46, 168, 115, 0.08) !important;
+  border-left-color: var(--ux-emerald) !important;
+}
+
+.powers-box {
+  background: rgba(15, 20, 22, 0.92) !important;
+  border: 1px solid rgba(58, 190, 126, 0.24) !important;
   border-radius: 4px !important;
   box-shadow: none !important;
+  overflow: hidden !important;
 }
 
 .powers-header {
-  background: rgba(255, 255, 255, 0.025) !important;
-  border-bottom: 1px solid var(--ux-line) !important;
+  height: 42px !important;
+  background: rgba(20, 29, 25, 0.95) !important;
+  border-bottom: 1px solid rgba(58, 190, 126, 0.3) !important;
   color: var(--ux-text) !important;
-  font-size: 13.5px !important;
-  padding: 10px 14px !important;
+  font-size: 13px !important;
+  padding: 0 14px !important;
+  flex-shrink: 0 !important;
+}
+
+.powers-scroll {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  overflow-y: auto !important;
+  padding: 12px 14px 18px !important;
+  gap: 12px !important;
 }
 
 .power-group-title {
@@ -868,12 +1055,13 @@ h3,
   font-size: 12px !important;
   letter-spacing: 0.12em !important;
   color: var(--ux-brass) !important;
-  background: rgba(207, 165, 91, 0.06) !important;
+  background: rgba(212, 170, 92, 0.07) !important;
   border-bottom: 1px solid var(--ux-line) !important;
+  padding: 5px 8px !important;
 }
 
 /* ==========================================================================
-   8. ESCUDO DO MESTRE — COMMAND CENTER FULL-SCREEN (3 COLUNAS)
+   8. ESCUDO DO MESTRE — 3 COLUNAS COMPLETAS COM SCROLL LIMPO ATÉ O FIM
    ========================================================================== */
 .gm-stage {
   width: 100% !important;
@@ -882,43 +1070,61 @@ h3,
   border-radius: 0 !important;
   background: var(--ux-bg) !important;
   box-shadow: none !important;
-  padding: 16px 24px 18px !important;
-  gap: 14px !important;
+  padding: 14px 20px 16px !important;
+  gap: 12px !important;
+  display: flex;
+  flex-direction: column !important;
+  overflow: hidden !important;
 }
 
 .gm-header {
   padding: 0 !important;
+  flex-shrink: 0 !important;
 }
 
 .gm-title {
-  font-size: 24px !important;
+  font-size: 22px !important;
   color: #f6f7f9 !important;
 }
 
 .gm-columns {
   display: grid !important;
-  grid-template-columns: minmax(310px, 25vw) 1fr minmax(350px, 29vw) !important;
-  gap: 16px !important;
-  flex: 1 !important;
+  grid-template-columns: minmax(290px, 26vw) 1fr minmax(330px, 29vw) !important;
+  gap: 14px !important;
+  flex: 1 1 auto !important;
   min-height: 0 !important;
+  overflow: hidden !important;
 }
 
 .gm-panel {
   background: var(--ux-surface) !important;
-  border: 1px solid var(--ux-line) !important;
+  border: 1px solid var(--ux-line-strong) !important;
   border-radius: 4px !important;
   box-shadow: none !important;
+  min-height: 0 !important;
+  height: 100% !important;
+  display: flex !important;
+  flex-direction: column !important;
+  overflow: hidden !important;
 }
 
 .gm-panel-head {
   background: rgba(255, 255, 255, 0.025) !important;
   border-bottom: 1px solid var(--ux-line) !important;
-  padding: 10px 14px !important;
+  padding: 9px 13px !important;
+  flex-shrink: 0 !important;
 }
 
 .gm-panel-head h2 {
-  font-size: 13.5px !important;
+  font-size: 13px !important;
   color: var(--ux-text) !important;
+}
+
+.gm-panel-body {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  overflow-y: auto !important;
+  padding: 10px 12px 22px !important;
 }
 
 .gm-char-card,
@@ -938,7 +1144,7 @@ h3,
 }
 
 /* ==========================================================================
-   9. MESA TÁTICA & MURAL — CANVAS FULL-BLEED MAXIMIZADO
+   9. MESA TÁTICA & MURAL — CANVAS MAXIMIZADO & PAINEL LATERAL LIMPO
    ========================================================================== */
 .map-stage,
 .board-stage {
@@ -949,18 +1155,35 @@ h3,
   background: var(--ux-bg) !important;
   box-shadow: none !important;
   padding: 10px 14px 12px !important;
-  gap: 10px !important;
+  gap: 8px !important;
+  display: flex;
+  flex-direction: column !important;
+  overflow: hidden !important;
 }
 
 .map-header,
 .board-header {
-  padding: 0 4px !important;
-  min-height: 36px;
+  padding: 0 2px !important;
+  min-height: 34px;
+  flex-shrink: 0 !important;
 }
 
 .map-title,
 .board-title {
-  font-size: 20px !important;
+  font-size: 19px !important;
+}
+
+.map-body {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  grid-template-columns: 68px 1fr 308px !important;
+  gap: 10px !important;
+  overflow: hidden !important;
+}
+
+.map-body.is-side-collapsed {
+  grid-template-columns: 68px 1fr 0px !important;
+  gap: 10px 0 !important;
 }
 
 .map-toolbar {
@@ -968,20 +1191,47 @@ h3,
   border: 1px solid var(--ux-line) !important;
   border-radius: 4px !important;
   box-shadow: none !important;
+  min-height: 0 !important;
+  overflow-y: auto !important;
 }
 
 .map-viewport,
 .board-viewport {
-  border: 1px solid var(--ux-line) !important;
+  border: 1px solid var(--ux-line-strong) !important;
   border-radius: 4px !important;
-  background: #080a0d !important;
+  background: #07090c !important;
+  min-height: 0 !important;
 }
 
 .map-side {
   background: var(--ux-surface) !important;
-  border: 1px solid var(--ux-line) !important;
+  border: 1px solid var(--ux-line-strong) !important;
   border-radius: 4px !important;
   box-shadow: none !important;
+  min-height: 0 !important;
+  height: 100% !important;
+  display: flex !important;
+  flex-direction: column !important;
+  overflow: hidden !important;
+}
+
+.map-side-head {
+  background: rgba(20, 29, 25, 0.95) !important;
+  border-bottom: 1px solid rgba(58, 190, 126, 0.3) !important;
+  padding: 10px 12px !important;
+  flex-shrink: 0 !important;
+}
+
+.map-side-head h2 {
+  font-size: 13.5px !important;
+  color: var(--ux-text) !important;
+}
+
+.map-side-body {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  overflow-y: auto !important;
+  padding: 12px 12px 26px !important;
 }
 
 .board-toolbar {
@@ -989,25 +1239,38 @@ h3,
   border: 1px solid var(--ux-line) !important;
   border-radius: 4px !important;
   padding: 6px 10px !important;
+  flex-shrink: 0 !important;
 }
 
 /* ==========================================================================
-   10. COMPÊNDIO & CENTRAL DE CAMPANHA — FULL-SCREEN ARCHIVE
+   10. COMPÊNDIO & CENTRAL DE CAMPANHA — CENTRALIZADO E SEM CORTES
    ========================================================================== */
 .compendium-stage,
 .campaign-stage {
   width: 100% !important;
   height: 100% !important;
+  max-width: 1520px !important;
+  margin: 0 auto !important;
   border: none !important;
   border-radius: 0 !important;
-  background: var(--ux-bg) !important;
+  background: transparent !important;
   box-shadow: none !important;
-  padding: 18px 32px 20px !important;
-  gap: 14px !important;
+  padding: 16px 28px 14px !important;
+  gap: 12px !important;
+  display: flex;
+  flex-direction: column !important;
+  overflow: hidden !important;
+}
+
+.cmp-header,
+.cmp-toolbar,
+.cmp-filters-row,
+.cmp-stats-line {
+  flex-shrink: 0 !important;
 }
 
 .cmp-title {
-  font-size: 26px !important;
+  font-size: 24px !important;
 }
 
 .cmp-tab-btn {
@@ -1015,9 +1278,9 @@ h3,
   border: 1px solid var(--ux-line) !important;
   color: var(--ux-text-dim) !important;
   font-family: var(--font-display) !important;
-  font-size: 13px !important;
+  font-size: 12.5px !important;
   letter-spacing: 0.06em !important;
-  padding: 7px 14px !important;
+  padding: 6px 13px !important;
 }
 
 .cmp-tab-btn.active {
@@ -1027,15 +1290,26 @@ h3,
 }
 
 .cmp-grid {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  overflow-y: auto !important;
   grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)) !important;
   gap: 14px !important;
+  padding: 2px 6px 28px 0 !important;
+}
+
+.camp-body {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  overflow-y: auto !important;
+  padding: 2px 6px 28px 0 !important;
 }
 
 .cmp-card,
 .camp-panel,
 .dossier-card {
   background: var(--ux-surface) !important;
-  border: 1px solid var(--ux-line) !important;
+  border: 1px solid var(--ux-line-strong) !important;
   border-radius: 4px !important;
   box-shadow: none !important;
 }
@@ -1068,33 +1342,43 @@ h3,
 }
 
 .dice-overlay {
-  background: rgba(15, 18, 22, 0.97) !important;
+  background: rgba(14, 18, 21, 0.97) !important;
   border: 1px solid var(--ux-line-strong) !important;
   border-top: 2px solid var(--ux-brass) !important;
   border-radius: 4px !important;
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.7) !important;
 }
 
-/* Ajuste ergonômico para notebooks 1024px–1360px (barra nunca quebra linha) */
+/* Ajuste ergonômico para notebooks 1024px–1360px */
 @media (max-width: 1360px) and (min-width: 821px) {
   .app-shell-nav {
-    padding: 0 14px;
-    gap: 10px;
+    padding: 0 12px;
+    gap: 8px;
   }
   .shell-left {
-    gap: 14px;
+    gap: 12px;
   }
   .shell-brand-text small,
   .shell-util-inline .sfx-lbl {
     display: none !important;
   }
   .shell-link {
-    padding: 0 9px;
-    font-size: 12.5px;
+    padding: 0 8px;
+    font-size: 12px;
   }
   .shell-hud-inline .hud-mini-btn {
-    padding: 0 7px;
+    padding: 0 6px;
     font-size: 11px;
+  }
+  .sheet-stage {
+    grid-template-columns: clamp(260px, 28vw, 360px) 1px 1fr !important;
+  }
+  .sheet-body {
+    grid-template-columns: minmax(290px, 1fr) minmax(300px, 0.95fr) !important;
+    gap: 16px !important;
+  }
+  .right-column {
+    padding: 16px 22px 18px !important;
   }
 }
 
@@ -1144,16 +1428,24 @@ h3,
   }
 
   .stage-viewport {
+    position: relative !important;
+    inset: auto !important;
     height: auto !important;
     min-height: 100vh !important;
     overflow: visible !important;
   }
 
   body.has-app-shell .stage-viewport {
+    top: auto !important;
     margin-top: var(--shell-h) !important;
     height: auto !important;
     min-height: calc(100vh - var(--shell-h)) !important;
     padding-bottom: 68px !important;
+  }
+
+  .stage-scaler {
+    height: auto !important;
+    overflow: visible !important;
   }
 
   .login-stage {
@@ -1173,29 +1465,49 @@ h3,
   .campaign-stage {
     height: auto !important;
     padding: 14px 12px 18px !important;
+    overflow: visible !important;
   }
 
   .roster-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
     gap: 10px !important;
+    max-height: none !important;
   }
 
   .sheet-stage {
     grid-template-columns: 1fr !important;
     height: auto !important;
+    overflow: visible !important;
   }
 
   .left-column {
     min-height: 290px;
+    height: 310px !important;
   }
 
   .right-column {
     padding: 14px 12px 18px !important;
     overflow: visible !important;
+    height: auto !important;
+  }
+
+  .sheet-header {
+    flex-direction: column !important;
   }
 
   .sheet-body {
     grid-template-columns: 1fr !important;
+    max-height: none !important;
+  }
+
+  .attributes-panel,
+  .powers-box {
+    height: auto !important;
+    max-height: none !important;
+  }
+
+  .powers-box {
+    max-height: 460px !important;
   }
 
   .vitals-group {
@@ -1210,12 +1522,21 @@ h3,
 
   .gm-columns {
     grid-template-columns: 1fr !important;
+    overflow: visible !important;
+  }
+
+  .gm-panel {
+    height: auto !important;
   }
 
   .map-stage,
   .board-stage {
     height: calc(100vh - var(--shell-h) - 62px) !important;
     padding: 8px !important;
+  }
+
+  .map-body {
+    grid-template-columns: 1fr !important;
   }
 
   .cmp-grid {
@@ -1229,7 +1550,6 @@ h3,
     width: auto !important;
   }
 
-  /* Barra Inferior Mobile */
   .mobile-bottom-nav {
     display: grid;
     grid-template-columns: repeat(5, 1fr);
@@ -1239,14 +1559,10 @@ h3,
     bottom: 0;
     height: 58px;
     z-index: 130;
-    background: rgba(15, 18, 22, 0.98);
+    background: rgba(14, 18, 21, 0.98);
     border-top: 1px solid var(--ux-line-strong);
     backdrop-filter: blur(10px);
     padding-bottom: env(safe-area-inset-bottom, 0px);
-  }
-
-  .mobile-bottom-nav.view-hidden {
-    display: none !important;
   }
 
   .mob-nav-btn {
@@ -1288,10 +1604,6 @@ h3,
     border: 1px solid var(--ux-line-strong);
     border-top: 2px solid var(--ux-brass);
     box-shadow: 0 20px 50px rgba(0, 0, 0, 0.78);
-  }
-
-  .mobile-more-sheet.view-hidden {
-    display: none !important;
   }
 
   .mob-more-grid {
