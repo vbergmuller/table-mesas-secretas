@@ -2285,6 +2285,14 @@ h3,
   z-index: 1;
 }
 
+.right-column > .sheet-header {
+  z-index: 60 !important;
+}
+
+.floating-card {
+  z-index: 120 !important;
+}
+
 /* Retícula em destaque na Vinheta Cinematográfica de HQ (Nova Edição) */
 .comic-splash-overlay::before {
   content: "";

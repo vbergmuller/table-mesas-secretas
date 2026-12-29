@@ -66,6 +66,15 @@
     fog: "Névoa (F)"
   };
 
+  const TOKEN_STATUS_LIST = [
+    { id: "Atordoado", icon: "⚡", label: "Atordoado" },
+    { id: "Caído", icon: "⬇", label: "Caído" },
+    { id: "Cego", icon: "◌", label: "Cego" },
+    { id: "Agarrado", icon: "⛓", label: "Agarrado" },
+    { id: "Invisível", icon: "👻", label: "Invisível" },
+    { id: "Protegido", icon: "🛡", label: "Protegido" }
+  ];
+
   /* ------------------------------------------------------------------------
      2. ESTADO LOCAL
      ------------------------------------------------------------------------ */
@@ -270,6 +279,8 @@
       drFocus: Math.max(0, num(d.drFocus, 0)),
       hiddenFromPlayers: Boolean(d.hiddenFromPlayers),
       conditions: Array.isArray(d.conditions) ? d.conditions.filter((c) => typeof c === "string") : [],
+      statusConditions: Array.isArray(d.statusConditions) ? d.statusConditions.filter((c) => typeof c === "string") : [],
+      auraRadius: clampInt(d.auraRadius, 0, 40, 0),
       imageUrl: sanitizeAssetPath(d.imageUrl),
       initId: String(d.initId || ""),
       shape: d.shape === "cone" ? "cone" : "circle",
@@ -337,6 +348,9 @@
   function canMoveToken(t) {
     if (!t) return false;
     if (isGM()) return true;
+    if (window.GrimorioDirector && typeof window.GrimorioDirector.isPaused === "function" && window.GrimorioDirector.isPaused()) {
+      return false;
+    }
     if (t.kind === "template") return !t.hiddenFromPlayers;
     return t.kind === "player" && t.refId === myCharId();
   }
@@ -806,6 +820,30 @@
   function renderTemplatesLayer() {
     if (!templatesSvg) return;
     templatesSvg.innerHTML = "";
+    // Auras de alcance nos tokens (Chebyshev)
+    Object.values(M.tokens)
+      .filter((t) => t.kind !== "template" && t.auraRadius > 0 && isTokenVisible(t))
+      .forEach((t) => {
+        let tx = t.x;
+        let ty = t.y;
+        if (M.drag && M.drag.id === t.id && M.drag.moved) {
+          tx = M.drag.previewX;
+          ty = M.drag.previewY;
+        }
+        const half = (t.auraRadius + t.size / 2) * CELL;
+        const cx = (tx + t.size / 2) * CELL;
+        const cy = (ty + t.size / 2) * CELL;
+        templatesSvg.appendChild(
+          svgEl("rect", {
+            x: cx - half,
+            y: cy - half,
+            width: half * 2,
+            height: half * 2,
+            rx: 8,
+            class: "ov-token-aura"
+          })
+        );
+      });
     Object.values(M.tokens)
       .filter((t) => t.kind === "template" && isTokenVisible(t))
       .forEach((t) => {
@@ -889,6 +927,10 @@
     if (t.hiddenFromPlayers && isGM()) badges.push(`<span class="tk-badge is-hidden">OCULTO</span>`);
     if (v.concentrating) badges.push(`<span class="tk-badge">CONCENTRADO</span>`);
     conds.forEach((c) => badges.push(`<span class="tk-badge is-alert">${esc(c)}</span>`));
+    (t.statusConditions || []).forEach((sc) => {
+      const meta = TOKEN_STATUS_LIST.find((x) => x.id === sc);
+      badges.push(`<span class="tk-badge is-status-cond">${meta ? meta.icon + " " : ""}${esc(sc)}</span>`);
+    });
     const numSuffix = tokenNumberSuffix(t.label);
 
     return `
@@ -1007,16 +1049,16 @@
     fogSvg.appendChild(frag);
   }
 
-  function drawLabel(x, y, text) {
+  function drawLabel(x, y, text, extraClass = "") {
     const w = Math.max(66, text.length * 7.2 + 18);
-    toolLayer.appendChild(svgEl("rect", { x: x - w / 2, y: y - 13, width: w, height: 24, rx: 6, class: "ov-label-bg" }));
+    toolLayer.appendChild(svgEl("rect", { x: x - w / 2, y: y - 13, width: w, height: 24, rx: 6, class: `ov-label-bg${extraClass ? " " + extraClass : ""}` }));
     toolLayer.appendChild(svgEl("text", { x, y: y + 4, class: "ov-label" }, text));
   }
 
   function renderOverlay() {
     toolLayer.innerHTML = "";
 
-    // Ghost Snap + Medidor de movimento durante o arraste (estilo Owlbear!)
+    // Ghost Snap + Medidor de movimento colorido por alcance (Foundry Drag Ruler!)
     if (M.drag && M.drag.moved) {
       const t = M.tokens[M.drag.id];
       if (t) {
@@ -1038,9 +1080,11 @@
           const y1 = (M.drag.origY + t.size / 2) * CELL;
           const x2 = (nx + t.size / 2) * CELL;
           const y2 = (ny + t.size / 2) * CELL;
-          toolLayer.appendChild(svgEl("line", { x1, y1, x2, y2, class: "ov-ruler" }));
+          const speedCls = dist > 12 ? "is-over" : dist > 6 ? "is-dash" : "";
+          const meters = (dist * 1.5).toFixed(1).replace(".", ",");
+          toolLayer.appendChild(svgEl("line", { x1, y1, x2, y2, class: `ov-ruler${speedCls ? " " + speedCls : ""}` }));
           toolLayer.appendChild(svgEl("circle", { cx: x1, cy: y1, r: 4.5, class: "ov-dot" }));
-          drawLabel((x1 + x2) / 2, (y1 + y2) / 2 - 16, `${dist} ${dist === 1 ? "espaço" : "espaços"}`);
+          drawLabel((x1 + x2) / 2, (y1 + y2) / 2 - 16, `${dist} esp. • ${meters} m`, speedCls);
         }
       }
     }
@@ -1560,6 +1604,9 @@
             };
             sfx("pick");
           } else if (t) {
+            if (!isGM() && window.GrimorioDirector && window.GrimorioDirector.isPaused && window.GrimorioDirector.isPaused() && t.kind === "player" && t.refId === myCharId()) {
+              G.showToast("⏸ Cena pausada pelo Narrador — movimento travado.");
+            }
             M.pendingSelect = { id: t.id, pointerId: e.pointerId };
           }
         } else {
@@ -2095,6 +2142,9 @@
         "Mestre"
       );
       G.syncCharUI(t.refId, true);
+      if (window.GrimorioDirector && typeof window.GrimorioDirector.notifyTokenVitalDelta === "function") {
+        window.GrimorioDirector.notifyTokenVitalDelta(tokenId, delta, isHealth ? "hp" : "focus", isHealth && old > 0 && c[key] <= 0);
+      }
       return;
     }
 
@@ -2109,6 +2159,9 @@
     writeToken(tokenId, { [key]: nextVal, conditions: conds });
     pushHistory({ type: "token", id: tokenId, label: `${label} ${t.label}`, before, after: { ...M.tokens[tokenId] } });
     sfx(delta < 0 ? "damage" : "heal");
+    if (window.GrimorioDirector && typeof window.GrimorioDirector.notifyTokenVitalDelta === "function") {
+      window.GrimorioDirector.notifyTokenVitalDelta(tokenId, delta, isHealth ? "hp" : "focus", isHealth && old > 0 && nextVal <= 0);
+    }
     const condTxt = conds.length ? ` • ${conds.join(", ")}` : "";
     G.logSessionEvent(
       "vital",
@@ -2484,6 +2537,18 @@
             <button type="button" class="small-btn" id="mapFogCoverAllBtn">Cobrir Tudo</button>
           </div>
         </div>
+
+        <div class="map-side-section">
+          <div class="gm-section-label">Clima Animado no Grid (Weather FX)</div>
+          <div class="map-weather-grid">
+            ${(window.GrimorioDirector && window.GrimorioDirector.WEATHER_PRESETS ? window.GrimorioDirector.WEATHER_PRESETS : [])
+              .map((w) => {
+                const curW = window.GrimorioDirector ? window.GrimorioDirector.getWeather() : "none";
+                return `<button type="button" class="gm-filter-pill${curW === w.id ? " active" : ""}" data-map-weather="${esc(w.id)}">${w.icon} ${esc(w.label)}</button>`;
+              })
+              .join("")}
+          </div>
+        </div>
         ${shortcuts}`;
 
     bindTokenList();
@@ -2581,6 +2646,14 @@
       pushHistory({ type: "fog", label: "Cobrir Névoa", before, after: all });
       renderSide();
     });
+
+    bodyEl.querySelectorAll("[data-map-weather]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        if (window.GrimorioDirector && typeof window.GrimorioDirector.setWeather === "function") {
+          window.GrimorioDirector.setWeather(btn.dataset.mapWeather);
+        }
+      });
+    });
   }
 
   function vitalsBlockHtml() {
@@ -2618,8 +2691,16 @@
                   <button type="button" class="small-btn" data-pl-elev="0">Solo (0)</button>
                 </div>
               </div>
+              <div class="map-side-section">
+                <div class="gm-section-label">Aura de Alcance</div>
+                <div class="map-size-row">
+                  ${[0, 6, 10, 20]
+                    .map((r) => `<button type="button" class="gm-filter-pill${(t.auraRadius || 0) === r ? " active" : ""}" data-pl-aura="${r}">${r === 0 ? "Sem Aura" : `${r} esp.`}</button>`)
+                    .join("")}
+                </div>
+              </div>
               <div class="map-side-section"><button type="button" class="small-btn accent" id="mapOpenMySheetBtn">Abrir Minha Ficha</button>
-               <div class="map-muted">Arraste seu token para movê-lo. A posição é salva ao soltar (Ctrl+Z desfaz).</div></div>`
+               <div class="map-muted">Arraste seu token para movê-lo (botão direito abre menu rápido).</div></div>`
             : ""
         }
       </div>`;
@@ -2637,6 +2718,9 @@
         writeToken(t.id, { elevation: nextEl });
         renderSide();
       });
+    });
+    sidePanel.querySelectorAll("[data-pl-aura]").forEach((btn) => {
+      btn.addEventListener("click", () => setTokenAura(t.id, Number(btn.dataset.plAura) || 0));
     });
   }
 
@@ -2721,6 +2805,21 @@
           <button type="button" class="small-btn ${t.hiddenFromPlayers ? "accent" : ""}" id="mapTkHideBtn">
             ${t.hiddenFromPlayers ? "👁 Revelar aos Jogadores" : "Ocultar dos Jogadores"}
           </button>
+        </div>
+
+        <div class="map-side-section">
+          <div class="gm-section-label">Condições Táticas &amp; Aura de Alcance</div>
+          <div class="map-size-row" style="flex-wrap:wrap; margin-bottom:6px;">
+            ${TOKEN_STATUS_LIST.map((st) => {
+              const on = Array.isArray(t.statusConditions) && t.statusConditions.includes(st.id);
+              return `<button type="button" class="gm-filter-pill${on ? " active" : ""}" data-tk-status="${esc(st.id)}">${st.icon} ${esc(st.label)}</button>`;
+            }).join("")}
+          </div>
+          <div class="map-size-row">
+            ${[0, 6, 10, 20]
+              .map((r) => `<button type="button" class="gm-filter-pill${(t.auraRadius || 0) === r ? " active" : ""}" data-tk-aura="${r}">${r === 0 ? "Aura Off" : `Aura ${r}`}</button>`)
+              .join("")}
+          </div>
         </div>
 
         <div class="map-side-section">
@@ -2824,6 +2923,13 @@
       renderSide();
     });
 
+    sidePanel.querySelectorAll("[data-tk-status]").forEach((btn) => {
+      btn.addEventListener("click", () => toggleTokenStatus(t.id, btn.dataset.tkStatus));
+    });
+    sidePanel.querySelectorAll("[data-tk-aura]").forEach((btn) => {
+      btn.addEventListener("click", () => setTokenAura(t.id, Number(btn.dataset.tkAura) || 0));
+    });
+
     const atkBtn = $("mapTkAttackBtn");
     if (atkBtn && tpl) atkBtn.addEventListener("click", () => B.openAttackModal(tpl, t.id));
     const sheetBtn = $("mapTkSheetBtn");
@@ -2833,6 +2939,142 @@
     $("mapTkCenterBtn").addEventListener("click", () => centerOnToken(t));
     $("mapTkRemoveBtn").addEventListener("click", () => removeTokenWithUndo(t.id));
   }
+
+  function toggleTokenStatus(tokenId, statusId) {
+    const t = M.tokens[tokenId];
+    if (!t || t.kind === "template") return;
+    const cur = Array.isArray(t.statusConditions) ? [...t.statusConditions] : [];
+    const next = cur.includes(statusId) ? cur.filter((x) => x !== statusId) : [...cur, statusId];
+    writeToken(tokenId, { statusConditions: next });
+    renderAll();
+    renderSide();
+  }
+
+  function setTokenAura(tokenId, radius) {
+    const t = M.tokens[tokenId];
+    if (!t || t.kind === "template") return;
+    writeToken(tokenId, { auraRadius: clampInt(radius, 0, 40, 0) });
+    renderAll();
+    renderSide();
+  }
+
+  function getTokenBoardCenter(tokenId) {
+    const t = M.tokens[tokenId];
+    if (!t) return null;
+    return {
+      x: (t.x + t.size / 2) * CELL,
+      y: (t.y + t.size / 2) * CELL
+    };
+  }
+
+  /* Menu Contextual no Botão Direito sobre Tokens (estilo Foundry/Roll20) */
+  const ctxMenuEl = $("mapContextMenu");
+
+  function closeContextMenu() {
+    if (ctxMenuEl) {
+      ctxMenuEl.classList.add("view-hidden");
+      ctxMenuEl.innerHTML = "";
+    }
+  }
+
+  function openTokenContextMenu(t, clientX, clientY) {
+    if (!ctxMenuEl || !t || !isTokenVisible(t)) return;
+    const gm = isGM();
+    const isMine = t.kind === "player" && t.refId === myCharId();
+    const isTpl = t.kind === "template";
+
+    const items = [];
+    if (gm && !isTpl) {
+      items.push(`
+        <div class="mcm-quick-hp">
+          <button type="button" class="gm-mini-btn" data-ctx-hp="-10">−10</button>
+          <button type="button" class="gm-mini-btn" data-ctx-hp="-5">−5</button>
+          <button type="button" class="gm-mini-btn" data-ctx-hp="5">+5</button>
+          <button type="button" class="gm-mini-btn" data-ctx-hp="10">+10</button>
+        </div>
+        <div class="mcm-cond-bar">
+          ${TOKEN_STATUS_LIST.map((st) => {
+            const on = Array.isArray(t.statusConditions) && t.statusConditions.includes(st.id);
+            return `<button type="button" class="gm-filter-pill${on ? " active" : ""}" data-ctx-st="${esc(st.id)}" title="${esc(st.label)}">${st.icon}</button>`;
+          }).join("")}
+        </div>
+      `);
+    }
+
+    if ((gm || isMine) && !isTpl) {
+      const nextAura = (t.auraRadius || 0) === 0 ? 6 : t.auraRadius === 6 ? 10 : 0;
+      items.push(`<button type="button" class="mcm-item" data-ctx-act="aura" data-val="${nextAura}">◎ ${t.auraRadius ? `Aura: ${t.auraRadius} esp. (próx: ${nextAura || "Off"})` : "Acender Aura (6 esp.)"}</button>`);
+    }
+
+    if (t.kind === "player" && (gm || isMine)) {
+      items.push(`<button type="button" class="mcm-item" data-ctx-act="sheet">📄 Abrir Ficha</button>`);
+    }
+
+    if (gm) {
+      items.push(`<button type="button" class="mcm-item" data-ctx-act="hide">${t.hiddenFromPlayers ? "👁 Revelar aos Jogadores" : "🙈 Ocultar dos Jogadores"}</button>`);
+      if (t.kind !== "player") {
+        items.push(`<button type="button" class="mcm-item" data-ctx-act="dup">⧉ Duplicar</button>`);
+      }
+      items.push(`<button type="button" class="mcm-item is-danger" data-ctx-act="del">🗑 Remover do Grid</button>`);
+    } else if (isTpl && canDeleteToken(t)) {
+      items.push(`<button type="button" class="mcm-item is-danger" data-ctx-act="del">🗑 Remover Molde</button>`);
+    }
+
+    if (!items.length) return;
+    ctxMenuEl.innerHTML = `<div class="mcm-head">${esc(t.label)}</div>${items.join("")}`;
+    ctxMenuEl.classList.remove("view-hidden");
+
+    const maxX = window.innerWidth - 230;
+    const maxY = window.innerHeight - 280;
+    ctxMenuEl.style.left = `${Math.max(8, Math.min(clientX, maxX))}px`;
+    ctxMenuEl.style.top = `${Math.max(8, Math.min(clientY, maxY))}px`;
+
+    ctxMenuEl.querySelectorAll("[data-ctx-hp]").forEach((b) => {
+      b.addEventListener("click", () => {
+        applyVitalDelta(t.id, "health", Number(b.dataset.ctxHp) || 0);
+        closeContextMenu();
+      });
+    });
+    ctxMenuEl.querySelectorAll("[data-ctx-st]").forEach((b) => {
+      b.addEventListener("click", () => {
+        toggleTokenStatus(t.id, b.dataset.ctxSt);
+        closeContextMenu();
+      });
+    });
+    ctxMenuEl.querySelectorAll("[data-ctx-act]").forEach((b) => {
+      b.addEventListener("click", () => {
+        const act = b.dataset.ctxAct;
+        closeContextMenu();
+        if (act === "aura") setTokenAura(t.id, Number(b.dataset.val) || 0);
+        else if (act === "sheet") G.openCharacterSheet(t.refId);
+        else if (act === "hide") writeToken(t.id, { hiddenFromPlayers: !t.hiddenFromPlayers });
+        else if (act === "dup") duplicateToken(t.id);
+        else if (act === "del") removeTokenWithUndo(t.id);
+      });
+    });
+  }
+
+  viewport.addEventListener("contextmenu", (e) => {
+    const tkEl = e.target.closest(".map-token");
+    if (!tkEl) {
+      closeContextMenu();
+      return;
+    }
+    const t = M.tokens[tkEl.dataset.tokenId];
+    if (!t || !isTokenVisible(t)) return;
+    e.preventDefault();
+    selectToken(t.id);
+    openTokenContextMenu(t, e.clientX, e.clientY);
+  });
+
+  document.addEventListener("pointerdown", (e) => {
+    if (ctxMenuEl && !ctxMenuEl.classList.contains("view-hidden") && !e.target.closest("#mapContextMenu")) {
+      closeContextMenu();
+    }
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") closeContextMenu();
+  });
 
   function renameInitiative(initId, label) {
     if (!initId) return;
@@ -3107,6 +3349,10 @@
     applyVitalDelta,
     getTargetOptions,
     getToken: (id) => (M.tokens[id] ? { ...M.tokens[id] } : null),
+    getTokenBoardCenter,
+    getVisibleTokens: () => Object.values(M.tokens).filter(isTokenVisible),
+    toggleTokenStatus,
+    setTokenAura,
     getMapState: () => ({ ...M.map, fogHidden: [...M.map.fogHidden] }),
     getTokensSnapshot,
     buildDefaultHeroesSnapshot,

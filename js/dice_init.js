@@ -226,6 +226,14 @@
           if (window.GrimorioComicsBg && typeof window.GrimorioComicsBg.pulse === "function") {
             window.GrimorioComicsBg.pulse(res.isUltimateFantastic ? "ultimate" : "fantastic");
           }
+          if (window.GrimorioDirector && typeof window.GrimorioDirector.triggerComicCallout === "function") {
+            window.GrimorioDirector.triggerComicCallout(
+              res.isUltimateFantastic ? "ULTIMATE FANTASTIC!" : "FANTASTIC!",
+              `${actor || "Herói"} • ${title} (${res.total})`,
+              res.isUltimateFantastic ? "crimson" : "gold",
+              false
+            );
+          }
           const sh = document.getElementById("sheetStage");
           if (sh && !sh.classList.contains("view-hidden")) {
             sh.classList.remove("is-fantastic-flash");
@@ -753,28 +761,37 @@
       rollHeroBtn.classList.toggle("view-hidden", !mine);
     }
 
-    // Dispara aviso visual "SEU TURNO!" quando o turno mudar para este jogador
+    // Dispara Banner Cinematográfico com retrato quando o turno mudar
     const turnKey = current ? `${G.state.gmRound}_${current.id}` : "";
     if (turnKey && turnKey !== D.lastTurnKey) {
       const hadPrev = Boolean(D.lastTurnKey);
       D.lastTurnKey = turnKey;
-      if (hadPrev && isMyTurn) {
-        triggerYourTurnBanner(current.name);
+      if (hadPrev && current) {
+        triggerYourTurnBanner(current.name, current.charId || "", isMyTurn);
       }
     }
   }
 
-  function triggerYourTurnBanner(charName) {
+  function triggerYourTurnBanner(charName, charId = "", isMyTurn = true) {
     const banner = document.getElementById("yourTurnBanner");
     if (!banner) return;
-    const sub = banner.querySelector(".yt-sub");
-    if (sub) sub.textContent = `${charName} • Rodada ${G.state.gmRound || 1}`;
-    banner.classList.remove("view-hidden");
-    sfx("turn");
+    if (window.GrimorioDirector && typeof window.GrimorioDirector.showCinematicTurnBanner === "function") {
+      window.GrimorioDirector.showCinematicTurnBanner({
+        name: charName,
+        charId,
+        round: G.state.gmRound || 1,
+        isMyTurn
+      });
+    } else {
+      const sub = banner.querySelector(".yt-sub");
+      if (sub) sub.textContent = `${charName} • Rodada ${G.state.gmRound || 1}`;
+      banner.classList.remove("view-hidden");
+      if (isMyTurn) sfx("turn");
+    }
     if (D.turnBannerTimer) clearTimeout(D.turnBannerTimer);
     D.turnBannerTimer = setTimeout(() => {
       banner.classList.add("view-hidden");
-    }, 3600);
+    }, isMyTurn ? 3400 : 2200);
   }
 
   function openDrawer(tab) {
@@ -840,10 +857,15 @@
         body.innerHTML = `<div class="bst-empty">Nenhuma rolagem registrada ainda nesta sessão.</div>`;
         return;
       }
+      const gm = isGM();
       body.innerHTML = `<div class="cd-log-list">${logs
         .map((entry) => {
           const ts = new Date(entry.createdAt || Date.now()).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
           const isFant = /FANT[ÁA]STIC|ULTIMATE/i.test(entry.summary || "");
+          const txt = `${entry.summary || ""} ${entry.details || ""}`;
+          const m = gm ? txt.match(/(?:Dano(?:\s+Final)?[:\s]+|→\s*|causou\s+)(\d+)\s*(Saúde|Health|HP|Focus|Foco)?/i) : null;
+          const dVal = m ? parseInt(m[1], 10) : 0;
+          const dKind = m && /focus|foco/i.test(m[2] || txt) && !/saúde|health|hp/i.test(m[2] || "") ? "focus" : "health";
           return `
             <div class="feed-entry type-${esc(entry.type || "roll")}${isFant ? " is-log-fantastic" : ""}">
               <div class="feed-entry-top">
@@ -852,9 +874,21 @@
               </div>
               <div class="feed-entry-summary">${esc(entry.summary || "")}</div>
               ${entry.details ? `<div class="feed-entry-details">${esc(entry.details)}</div>` : ""}
+              ${dVal > 0 ? `<button type="button" class="small-btn accent feed-apply-dmg-btn" data-cd-dmg="${dVal}" data-cd-dtype="${dKind}" data-cd-src="${esc(entry.actor || "Ataque")}">⚡ Aplicar ${dVal} ${dKind === "focus" ? "Focus" : "Dano"}</button>` : ""}
             </div>`;
         })
         .join("")}</div>`;
+      body.querySelectorAll("[data-cd-dmg]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          if (window.GrimorioDirector && typeof window.GrimorioDirector.openQuickDamageModal === "function") {
+            window.GrimorioDirector.openQuickDamageModal({
+              amount: Number(btn.dataset.cdDmg) || 0,
+              damageType: btn.dataset.cdDtype || "health",
+              sourceLabel: btn.dataset.cdSrc || "Ataque"
+            });
+          }
+        });
+      });
       return;
     }
 

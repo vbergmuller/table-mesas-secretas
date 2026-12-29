@@ -3618,6 +3618,14 @@
         filtered.forEach((entry) => {
           const card = document.createElement("div");
           card.className = `feed-entry type-${entry.type || "system"}`;
+          const combinedText = `${entry.summary || ""} ${entry.details || ""}`;
+          const dmgMatch =
+            state.sessionRole === "gm" && (entry.type === "roll" || entry.type === "power")
+              ? combinedText.match(/(?:Dano(?:\s+Final)?[:\s]+|→\s*|causou\s+)(\d+)\s*(Saúde|Health|HP|Focus|Foco)?/i)
+              : null;
+          const dmgVal = dmgMatch ? parseInt(dmgMatch[1], 10) : 0;
+          const dmgKind = dmgMatch && /focus|foco/i.test(dmgMatch[2] || combinedText) && !/saúde|health|hp/i.test(dmgMatch[2] || "") ? "focus" : "health";
+
           card.innerHTML = `
             <div class="feed-entry-top">
               <span class="feed-entry-actor">${entry.actor || "Mesa"} • ${entry.playerName || ""}</span>
@@ -3625,7 +3633,24 @@
             </div>
             <div class="feed-entry-summary">${entry.summary || ""}</div>
             ${entry.details ? `<div class="feed-entry-details">${entry.details}</div>` : ""}
+            ${
+              dmgVal > 0
+                ? `<button type="button" class="small-btn accent feed-apply-dmg-btn" data-feed-dmg="${dmgVal}" data-feed-dtype="${dmgKind}" data-feed-src="${escapeHtml(entry.actor || "Ataque")}">⚡ Aplicar ${dmgVal} ${dmgKind === "focus" ? "Focus" : "Dano"} no Alvo</button>`
+                : ""
+            }
           `;
+          const dmgBtn = card.querySelector("[data-feed-dmg]");
+          if (dmgBtn) {
+            dmgBtn.addEventListener("click", () => {
+              if (window.GrimorioDirector && typeof window.GrimorioDirector.openQuickDamageModal === "function") {
+                window.GrimorioDirector.openQuickDamageModal({
+                  amount: Number(dmgBtn.dataset.feedDmg) || 0,
+                  damageType: dmgBtn.dataset.feedDtype || "health",
+                  sourceLabel: dmgBtn.dataset.feedSrc || "Ataque"
+                });
+              }
+            });
+          }
           gmFeedList.appendChild(card);
         });
       }

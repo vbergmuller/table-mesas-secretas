@@ -783,6 +783,7 @@
 
   window.GrimorioScenes = {
     getAllMaps,
+    getScenesList: () => getSortedScenes(),
     renderScenesTab,
     renderLibraryTab,
     saveMapToLibrary,

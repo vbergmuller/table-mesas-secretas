@@ -18,7 +18,8 @@
   <link rel="stylesheet" href="./css/tactical.css?v=ux12" />
   <link rel="stylesheet" href="./css/board.css?v=ux12" />
   <link rel="stylesheet" href="./css/redesign.css?v=ux12" />
-  <link rel="stylesheet" href="./css/shell_overhaul.css?v=ux12" />
+  <link rel="stylesheet" href="./css/shell_overhaul.css?v=ux15" />
+  <link rel="stylesheet" href="./css/vtt_director.css?v=ux15" />
 </head>
 <body>
   <!-- FUNDO DINÂMICO DE HQs (INCURSÃO DE PLANETAS, NAVES E ENERGIA DOS HERÓIS) -->
@@ -688,7 +689,9 @@
               <div class="map-token-layer" id="mapTokenLayer"></div>
               <svg class="map-fog-svg" id="mapFogSvg" aria-hidden="true"></svg>
               <svg class="map-overlay-svg" id="mapOverlaySvg" aria-hidden="true"></svg>
+              <div class="map-vfx-layer" id="mapVfxLayer" aria-hidden="true"></div>
             </div>
+            <canvas class="map-weather-canvas view-hidden" id="mapWeatherCanvas" aria-hidden="true"></canvas>
 
             <div class="map-zoom-controls" aria-label="Zoom do mapa">
               <button type="button" id="mapZoomInBtn" title="Aproximar">+</button>
@@ -703,6 +706,7 @@
           <!-- PAINEL LATERAL (TOKEN SELECIONADO / CONFIGURAÇÕES) -->
           <aside class="map-side" id="mapSidePanel" aria-label="Painel da Mesa Tática"></aside>
         </div>
+        <div class="map-context-menu view-hidden" id="mapContextMenu" role="menu" aria-label="Ações rápidas do token"></div>
       </section>
 
       <!-- ====================================================================
@@ -1058,15 +1062,43 @@
     <button type="button" class="toast-undo-btn view-hidden" id="toastUndoBtn">Desfazer</button>
   </div>
 
+  <!-- DIRETOR VTT: PAUSA TÁTICA, RELÓGIO DE TENSÃO, PEDIDO DE TESTE, SUSSURRO, ONOMATOPEIA, RECAP & MACROS DO MESTRE -->
+  <div class="vtt-pause-ribbon view-hidden" id="vttPauseRibbon" role="status" aria-live="assertive">
+    <span class="vtt-pause-icon" aria-hidden="true">⏸</span>
+    <span id="vttPauseReason">CENA PAUSADA PELO NARRADOR</span>
+    <button type="button" class="small-btn accent view-hidden" id="vttPauseResumeBtn">▶ Retomar</button>
+  </div>
+
+  <div class="vtt-clock-widget view-hidden" id="vttClockWidget" role="status" aria-live="polite"></div>
+  <div class="vtt-roll-req-popup view-hidden" id="vttRollReqPopup" role="dialog" aria-label="Pedido de Teste d616"></div>
+  <div class="vtt-whisper-popup view-hidden" id="vttWhisperPopup" role="dialog" aria-label="Sussurro Secreto do Mestre"></div>
+  <div class="vtt-comic-burst view-hidden" id="vttComicBurst" aria-hidden="true"></div>
+  <div class="vtt-recap-overlay view-hidden" id="vttRecapOverlay" role="dialog" aria-modal="true" aria-label="Anteriormente em Guerras Secretas"></div>
+
+  <nav class="gm-director-dock view-hidden" id="gmDirectorDock" aria-label="Barra de Macros do Mestre">
+    <div class="gm-dock-items">
+      <button type="button" class="gm-dock-btn" data-gm-macro="roll-req" title="Pedir Teste d616 aos jogadores"><span>🎲</span><small>Teste</small></button>
+      <button type="button" class="gm-dock-btn" data-gm-macro="whisper" title="Enviar Sussurro Secreto para 1 jogador"><span>👁</span><small>Sussurro</small></button>
+      <button type="button" class="gm-dock-btn" data-gm-macro="pull" title="Puxar todos os jogadores para tela ou cena"><span>🧲</span><small>Puxar</small></button>
+      <button type="button" class="gm-dock-btn" data-gm-macro="pause" title="Pausar / Retomar Grid (Alt+P)"><span>⏸</span><small>Pausar</small></button>
+      <button type="button" class="gm-dock-btn" data-gm-macro="clock" title="Relógio de Tensão / Cronômetro"><span>⏱</span><small>Relógio</small></button>
+      <button type="button" class="gm-dock-btn" data-gm-macro="mass" title="Dano em Área, Cura ou +1 Karma no Grupo"><span>💥</span><small>Grupo</small></button>
+      <button type="button" class="gm-dock-btn" data-gm-macro="recap" title="Abertura 'Anteriormente em Guerras Secretas'"><span>🎬</span><small>Recap</small></button>
+      <button type="button" class="gm-dock-btn" data-gm-macro="splash" title="Disparar Vinheta Cinematográfica"><span>⚡</span><small>Vinheta</small></button>
+    </div>
+    <button type="button" class="gm-dock-toggle" id="gmDockToggleBtn" title="Recolher Barra do Mestre">▾</button>
+  </nav>
+
   <script src="./js/sfx.js?v=ux11"></script>
-  <script src="./js/core.js?v=ux13"></script>
-  <script src="./js/dice_init.js?v=ux11"></script>
+  <script src="./js/core.js?v=ux14"></script>
+  <script src="./js/dice_init.js?v=ux14"></script>
   <script src="./js/compendium.js?v=ux11"></script>
-  <script src="./js/battlemap.js?v=ux11"></script>
-  <script src="./js/scenes.js?v=ux11"></script>
+  <script src="./js/battlemap.js?v=ux15"></script>
+  <script src="./js/scenes.js?v=ux14"></script>
   <script src="./js/bestiary.js?v=ux11"></script>
   <script src="./js/board.js?v=ux11"></script>
   <script src="./js/campaign_tools.js?v=ux13"></script>
+  <script src="./js/vtt_director.js?v=ux15"></script>
   <script src="./js/shell.js?v=ux11"></script>
   <script src="./js/comics_bg.js?v=ux12"></script>
   <script src="./js/qol.js?v=ux12"></script>
