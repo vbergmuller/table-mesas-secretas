@@ -2,7 +2,10 @@
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#050706" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>Grimório de Personagens — Guerras Secretas</title>
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -5702,6 +5705,15 @@
       padding: 6px 12px 10px;
     }
 
+    /* ========================================================================
+       10. MASTERIZAÇÃO MOBILE & TABLET (APP NATIVO TÁTIL — ZERO QUEBRA NO PC)
+       ======================================================================== */
+    .mobile-bottom-nav,
+    .mobile-sheet-switcher,
+    .mobile-inspect-back {
+      display: none;
+    }
+
     /* Desativa tooltips de hover em telas puramente touch para nunca travar sobre o conteúdo */
     @media (hover: none), (pointer: coarse) {
       .hover-tooltip-card { display: none !important; }
@@ -5713,6 +5725,7 @@
         overflow-x: hidden;
         height: auto;
         min-height: 100dvh;
+        -webkit-tap-highlight-color: rgba(191, 162, 102, 0.18);
       }
       button, a, input, select, textarea {
         touch-action: manipulation;
@@ -5724,21 +5737,21 @@
       }
       .aaa-stage-grid {
         grid-template-columns: 1fr;
-        gap: 14px;
-        padding: 12px 14px 18px;
+        gap: 12px;
+        padding: 10px 12px 20px;
         overflow: visible;
       }
       .center-hero-column {
         order: -1;
-        min-height: 280px;
-        padding: 8px 0;
+        min-height: 220px;
+        padding: 4px 0;
       }
       .hero-cutout-art {
-        height: 280px;
-        max-height: 280px;
+        height: 220px;
+        max-height: 220px;
       }
-      .hero-astrolabe-outer { width: 250px; height: 250px; }
-      .hero-astrolabe-inner { width: 190px; height: 190px; }
+      .hero-astrolabe-outer { width: 210px; height: 210px; }
+      .hero-astrolabe-inner { width: 158px; height: 158px; }
 
       .left-skill-column,
       .right-inspect-column {
@@ -5747,23 +5760,24 @@
         overflow: visible;
       }
       .skill-tree-viewport {
-        min-height: 360px;
-        max-height: 480px;
+        min-height: 340px;
+        max-height: 520px;
         overflow: auto;
         -webkit-overflow-scrolling: touch;
+        overscroll-behavior: contain;
       }
       .detail-inspector-box {
         min-height: 220px;
         max-height: none;
       }
 
-      /* Diagrama de Traços e Rótulos adaptado para toque (sem linhas SVG que cruzam telas estreitas) */
+      /* Diagrama de Traços e Rótulos adaptado para toque */
       .anatomy-overlay {
         position: relative;
         inset: auto;
         display: grid;
         grid-template-columns: 1fr 1fr;
-        gap: 14px;
+        gap: 12px;
         padding: 6px 2px 14px;
         pointer-events: auto;
       }
@@ -5787,13 +5801,14 @@
         text-align: left;
         border-left: 2px solid var(--gold-aged);
         border-right: 1px solid var(--iron-bright);
+        min-height: 44px;
       }
       .anatomy-col.is-left .callout-add-square {
         flex-direction: row;
-        padding: 4px 10px 4px 5px;
+        padding: 6px 10px 6px 6px;
       }
 
-      /* Arsenal Orbital adaptado para grade limpa e clicável no mobile */
+      /* Arsenal Orbital adaptado para grade tátil limpa */
       .arsenal-overlay {
         position: relative;
         inset: auto;
@@ -5803,7 +5818,7 @@
       .arsenal-orbit-svg { display: none !important; }
       #arsenalOrbsHost {
         display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(108px, 1fr));
+        grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
         gap: 14px;
         justify-items: center;
       }
@@ -5841,7 +5856,7 @@
       }
       .subview-body {
         overflow: visible;
-        padding: 14px 14px 24px;
+        padding: 12px 12px 24px;
       }
       .cmp-sidebar {
         height: auto;
@@ -5852,16 +5867,19 @@
         overflow-x: auto;
         -webkit-overflow-scrolling: touch;
         padding-bottom: 4px;
+        scrollbar-width: none;
       }
+      .cmp-cat-stack::-webkit-scrollbar { display: none; }
       .cmp-cat-btn {
         flex-shrink: 0;
         width: auto;
+        min-height: 38px;
       }
       .cmp-subfilter-list {
-        max-height: 130px;
+        max-height: 126px;
       }
       .cmp-index-grid {
-        max-height: 400px;
+        max-height: 380px;
         overflow-y: auto;
       }
       .npc-col-panel {
@@ -5869,12 +5887,12 @@
         max-height: none;
       }
       .npc-hub-shell > section.npc-col-panel:nth-child(2) {
-        max-height: 320px;
+        max-height: 300px;
         overflow-y: auto;
       }
       .bw-map-stage {
         height: auto;
-        min-height: 360px;
+        min-height: 320px;
       }
       .bw-map-svg {
         height: auto;
@@ -5884,35 +5902,147 @@
         display: flex;
       }
       .bw-pages-sidebar {
-        max-height: 240px;
+        max-height: 210px;
       }
       .bw-editor-pane {
-        min-height: 480px;
+        min-height: 440px;
       }
       .bw-toolbar {
         flex-wrap: nowrap;
         overflow-x: auto;
         -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;
+        padding: 6px 8px;
       }
+      .bw-toolbar::-webkit-scrollbar { display: none; }
       .bw-toolbar > * {
         flex-shrink: 0;
+      }
+      .bw-tb-btn {
+        min-height: 34px;
+        padding: 4px 9px;
       }
       .builder-shell {
         height: auto;
         min-height: 100dvh;
         overflow-y: auto;
       }
+      .builder-steps-bar {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;
+        scroll-snap-type: x proximity;
+        padding: 6px 10px;
+      }
+      .builder-steps-bar::-webkit-scrollbar { display: none; }
+      .builder-step-btn {
+        flex-shrink: 0;
+        white-space: nowrap;
+        scroll-snap-align: start;
+        min-height: 36px;
+      }
     }
 
     @media (max-width: 900px) {
+      /* Barra de Navegação Inferior Fixa Estilo App Nativo */
+      .mobile-bottom-nav {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        z-index: 95;
+        display: flex;
+        align-items: stretch;
+        justify-content: space-around;
+        gap: 2px;
+        padding: 5px 4px calc(5px + env(safe-area-inset-bottom, 0px));
+        background: linear-gradient(180deg, rgba(11, 14, 12, 0.97) 0%, rgba(5, 7, 6, 0.99) 100%);
+        border-top: 1px solid rgba(191, 162, 102, 0.36);
+        box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.72);
+      }
+      .mobile-bottom-nav.view-hidden {
+        display: none !important;
+      }
+      .mbn-btn {
+        flex: 1 1 0;
+        min-width: 0;
+        min-height: 46px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 3px;
+        padding: 4px 2px;
+        background: transparent;
+        border: none;
+        border-top: 2px solid transparent;
+        color: var(--text-dim);
+        font-family: var(--font-title);
+        font-size: 8.5px;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        cursor: pointer;
+        transition: color 0.15s, border-color 0.15s, background 0.15s;
+      }
+      .mbn-btn img {
+        width: 18px;
+        height: 18px;
+        opacity: 0.7;
+        transition: opacity 0.15s, transform 0.15s;
+      }
+      .mbn-btn span {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        max-width: 100%;
+      }
+      .mbn-btn.is-active {
+        color: var(--gold-pale);
+        border-top-color: var(--char-accent-bright);
+        background: linear-gradient(180deg, rgba(62, 185, 115, 0.12) 0%, transparent 100%);
+      }
+      .mbn-btn.is-active img {
+        opacity: 1;
+        transform: translateY(-1px);
+      }
+
+      /* Reserva espaço inferior para a barra de app em todas as telas */
+      .aaa-sheet-screen,
+      .subview-shell {
+        padding-bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+      }
+      .subview-shell.is-vtt-shell {
+        height: 100dvh;
+        min-height: 100dvh;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+        padding-bottom: calc(58px + env(safe-area-inset-bottom, 0px));
+      }
+
+      /* Esconde a navegação global duplicada no topo e o rodapé de atalhos de teclado */
+      .primary-text-tabs,
+      .subview-head nav,
+      .aaa-footer-bar,
+      .screen-corner-orn {
+        display: none !important;
+      }
+
+      /* Cabeçalho Compacto de 1 Linha na Ficha */
       .aaa-topbar {
+        position: sticky;
+        top: 0;
+        z-index: 40;
         height: auto;
+        background: rgba(7, 10, 8, 0.97);
+        border-bottom: 1px solid rgba(191, 162, 102, 0.25);
       }
       .topbar-primary-row {
-        height: auto;
-        min-height: 0;
-        padding: 10px 12px 6px;
-        flex-wrap: wrap;
+        height: 44px;
+        min-height: 44px;
+        padding: 0 10px;
+        flex-wrap: nowrap;
         gap: 8px;
       }
       .char-title-inline {
@@ -5920,7 +6050,8 @@
         min-width: 0;
       }
       .char-title-inline h1 {
-        font-size: 14px;
+        font-size: 13.5px;
+        letter-spacing: 0.12em;
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
@@ -5928,103 +6059,352 @@
       .char-title-inline span {
         display: none;
       }
-      .primary-text-tabs {
-        order: 3;
-        width: 100%;
-        height: 38px;
-        overflow-x: auto;
-        -webkit-overflow-scrolling: touch;
-        justify-content: flex-start;
-        gap: 16px;
-        padding-bottom: 2px;
-        border-top: 1px solid rgba(176, 146, 86, 0.14);
-      }
-      .primary-text-tabs .txt-tab,
-      .subview-head nav .txt-tab {
-        white-space: nowrap;
-        flex-shrink: 0;
-        font-size: 11px;
-        letter-spacing: 0.14em;
-      }
-      .topbar-sheet-row {
-        height: auto;
-        padding: 6px 12px;
-        gap: 14px;
-        overflow-x: auto;
-        -webkit-overflow-scrolling: touch;
-        justify-content: flex-start;
-      }
-      .sheet-sub-tab {
-        white-space: nowrap;
-        flex-shrink: 0;
-        font-size: 10.5px;
-      }
       .topbar-status-right {
-        gap: 8px;
+        gap: 6px;
+        flex-shrink: 0;
       }
       #sheetPermIndicator {
         display: none;
       }
+      .topbar-sheet-row {
+        height: 36px;
+        padding: 0 8px;
+        gap: 6px;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        justify-content: space-around;
+        scrollbar-width: none;
+      }
+      .topbar-sheet-row::-webkit-scrollbar { display: none; }
+      .sheet-sub-tab {
+        white-space: nowrap;
+        flex-shrink: 0;
+        font-size: 10px;
+        letter-spacing: 0.12em;
+        padding: 6px 8px;
+      }
 
+      /* Cabeçalho Ultra-Compacto nas Sub-Telas (Galeria, Mesa, Compêndio, Mural, Mestre) */
       .subview-head {
-        height: auto;
-        padding: 10px 12px;
+        position: sticky;
+        top: 0;
+        z-index: 40;
+        height: 48px;
+        min-height: 48px;
+        padding: 0 10px;
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        background: rgba(7, 10, 8, 0.97);
+      }
+      .subview-head > div:first-child {
+        flex: 1 1 auto;
+        min-width: 0;
+        flex-direction: row;
+        align-items: center !important;
+        gap: 8px !important;
+      }
+      #subviewTitle,
+      #builderTopTitle {
+        font-size: 12.5px !important;
+        letter-spacing: 0.14em !important;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .subview-head > div:last-child {
+        gap: 6px !important;
+        flex-shrink: 0;
+      }
+      .subview-head > div:last-child .aaa-action-btn {
+        padding: 6px 9px;
+        font-size: 10px;
+        min-height: 32px;
+      }
+
+      /* Ficha no Celular: Hero Compacto + Vitais no Topo + Seletor de 3 Abas Táteis */
+      .aaa-stage-grid {
+        padding: 8px 10px 18px;
+        gap: 10px;
+      }
+      .center-hero-column {
+        order: -3;
+        min-height: 154px;
+        padding: 4px 0 2px;
+      }
+      .hero-cutout-art {
+        height: 148px;
+        max-height: 148px;
+      }
+      .hero-astrolabe-outer { width: 150px; height: 150px; }
+      .hero-astrolabe-inner { width: 112px; height: 112px; }
+      .hero-base-plaque {
+        padding: 4px 12px;
+        font-size: 10.5px;
+      }
+
+      .mobile-sheet-switcher {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 6px;
+        order: -1;
+        position: sticky;
+        top: 80px;
+        z-index: 30;
+        padding: 6px 0;
+        background: linear-gradient(180deg, rgba(6, 9, 7, 0.98) 78%, rgba(6, 9, 7, 0) 100%);
+      }
+      .aaa-stage-grid.mode-showcase .mobile-sheet-switcher {
+        display: none !important;
+      }
+      .mss-btn {
+        min-height: 38px;
+        padding: 6px 4px;
+        background: #0d120f;
+        border: 1px solid rgba(191, 162, 102, 0.28);
+        color: var(--text-secondary);
+        font-family: var(--font-title);
+        font-size: 9.5px;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        cursor: pointer;
+        transition: border-color 0.15s, background 0.15s, color 0.15s;
+      }
+      .mss-btn.is-active {
+        border-color: var(--char-accent-bright);
+        background: rgba(62, 185, 115, 0.18);
+        color: var(--gold-pale);
+      }
+
+      /* Em modo skills no mobile, vitais ficam sempre visíveis no topo; alterna entre Árvore / Atributos / Inspeção */
+      .right-inspect-column {
+        display: contents;
+      }
+      #vitalsCompactRack {
+        order: -2;
+      }
+      .left-skill-column {
+        order: 1;
+      }
+      #attributesCompactRack {
+        order: 2;
+      }
+      #detailInspectorBox {
+        order: 3;
+      }
+      .aaa-stage-grid.mob-pane-powers #attributesCompactRack,
+      .aaa-stage-grid.mob-pane-powers #detailInspectorBox {
+        display: none !important;
+      }
+      .aaa-stage-grid.mob-pane-attrs .left-skill-column,
+      .aaa-stage-grid.mob-pane-attrs #detailInspectorBox {
+        display: none !important;
+      }
+      .aaa-stage-grid.mob-pane-inspect .left-skill-column,
+      .aaa-stage-grid.mob-pane-inspect #attributesCompactRack {
+        display: none !important;
+      }
+      .mobile-inspect-back {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        margin-bottom: 8px;
+        padding: 7px 10px;
+        background: rgba(14, 20, 16, 0.94);
+        border: 1px solid rgba(191, 162, 102, 0.34);
+        color: var(--gold-pale);
+        font-family: var(--font-title);
+        font-size: 10px;
+        letter-spacing: 0.14em;
+        cursor: pointer;
+        align-self: flex-start;
+      }
+
+      /* Botões de toque mais confortáveis */
+      .nudge-sq {
+        width: 30px;
+        height: 30px;
+        font-size: 15px;
+      }
+      .attr-compact-row {
+        min-height: 44px;
+        padding: 7px 10px;
+      }
+      .roll-mini-btn {
+        min-height: 32px;
+        padding: 4px 10px;
+      }
+      .aaa-action-btn {
+        min-height: 38px;
+      }
+
+      /* Sub-abas do Escudo do Mestre (Mapa / Biblioteca / Slots) em scroll horizontal limpo */
+      .master-subnav {
         flex-direction: column;
         align-items: stretch;
         gap: 8px;
       }
-      .subview-head > div:first-child {
-        flex-direction: column;
-        align-items: stretch !important;
-        gap: 6px !important;
-      }
-      .subview-head nav {
+      .master-subnav-tabs {
         overflow-x: auto;
         -webkit-overflow-scrolling: touch;
-        padding-bottom: 4px;
-        gap: 14px !important;
+        scrollbar-width: none;
+        gap: 14px;
       }
-      .subview-head > div:last-child {
-        justify-content: space-between;
+      .master-subnav-tabs::-webkit-scrollbar { display: none; }
+      .master-subnav-tabs .txt-tab {
+        white-space: nowrap;
+        flex-shrink: 0;
+        font-size: 11px;
       }
-      .subview-head > div:last-child .aaa-action-btn {
-        flex: 1;
+
+      /* VTT no Celular: 100% tela cheia entre Header (48px) e Bottom Nav (58px) */
+      .subview-body.is-vtt-mode {
+        flex: 1 1 auto;
+        height: auto !important;
+        min-height: 0 !important;
+        overscroll-behavior: contain;
+      }
+      .vtt-viewport {
+        overscroll-behavior: contain;
+        touch-action: none;
+      }
+      .vtt-hud-top {
+        left: 6px;
+        right: 6px;
+        top: 6px;
+        gap: 6px;
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;
+      }
+      .vtt-hud-top::-webkit-scrollbar { display: none; }
+      .vtt-hud-group {
+        flex-shrink: 0;
+        flex-wrap: nowrap;
+      }
+      .vtt-toolbar-left {
+        left: 6px;
+        right: 6px;
+        top: auto;
+        bottom: 6px;
+        flex-direction: row;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;
+        justify-content: flex-start;
+        padding: 4px;
+      }
+      .vtt-toolbar-left::-webkit-scrollbar { display: none; }
+      .vtt-tool-btn {
+        width: 40px;
+        height: 40px;
+        flex-shrink: 0;
+      }
+      .vtt-tool-btn small {
+        display: none;
+      }
+      .vtt-tool-sep {
+        width: 1px;
+        height: 26px;
+        margin: 0 2px;
+        flex-shrink: 0;
+      }
+      .vtt-subbar {
+        left: 6px;
+        right: 6px;
+        top: 48px;
+        max-width: none;
+        overflow-x: auto;
+        flex-wrap: nowrap;
+        scrollbar-width: none;
+      }
+      .vtt-subbar::-webkit-scrollbar { display: none; }
+      .vtt-bottom-left {
+        left: 6px;
+        bottom: 58px;
+      }
+      /* Barra Contextual do Token ancorada acima da toolbar no mobile (nunca sai da tela!) */
+      .vtt-ctx-bar {
+        left: 6px !important;
+        right: 6px !important;
+        top: auto !important;
+        bottom: 58px !important;
+        transform: none !important;
+        max-width: none !important;
+        overflow-x: auto;
+        flex-wrap: nowrap;
+        -webkit-overflow-scrolling: touch;
+      }
+      .vtt-ctx-bar > * {
+        flex-shrink: 0;
+      }
+      .vtt-drawer {
+        left: 6px;
+        right: 6px;
+        top: 46px;
+        bottom: 56px;
+        width: auto;
+        max-width: none;
+      }
+
+      /* Barra flutuante de imagem da Biblioteca fixada na base no mobile */
+      .lib-img-float-bar {
+        left: 6px !important;
+        right: 6px !important;
+        top: auto !important;
+        bottom: calc(64px + env(safe-area-inset-bottom, 0px)) !important;
+        max-width: none !important;
         justify-content: center;
       }
 
-      .hotkey-strip {
-        display: none !important;
+      /* Modais & Cartão Flutuante (corrigido seletor .modal-window!) */
+      .modal-overlay {
+        padding: 10px;
+        align-items: flex-end;
       }
-      .aaa-footer-bar {
-        padding: 8px 12px;
+      .modal-window {
+        width: 100% !important;
+        max-width: 100% !important;
+        max-height: 88dvh !important;
+        display: flex;
+        flex-direction: column;
       }
+      .modal-win-body {
+        overflow-y: auto;
+        -webkit-overflow-scrolling: touch;
+      }
+      .floating-card {
+        left: 10px !important;
+        right: 10px !important;
+        top: auto !important;
+        bottom: calc(68px + env(safe-area-inset-bottom, 0px)) !important;
+        width: auto !important;
+        max-width: none !important;
+        max-height: 76dvh !important;
+        overflow-y: auto;
+      }
+
       .builder-top,
       .builder-foot {
         padding: 10px 12px;
         flex-wrap: wrap;
         gap: 8px;
       }
-      .builder-steps {
-        width: 100%;
-        overflow-x: auto;
-        -webkit-overflow-scrolling: touch;
-        padding-bottom: 2px;
-      }
-      .builder-steps > * {
-        flex-shrink: 0;
-        white-space: nowrap;
-      }
     }
 
     @media (max-width: 640px) {
-      input, select, textarea, .aux-field {
+      input, select, textarea, .aux-field, .iron-input {
         font-size: 16px !important;
       }
       .login-layout {
         padding: 18px 12px;
+        min-height: 100dvh;
+        justify-content: center;
       }
       .login-heading {
-        font-size: 28px;
+        font-size: 26px;
         letter-spacing: 0.14em;
       }
       .login-box {
@@ -6040,6 +6420,12 @@
       .slots-fan-grid {
         grid-template-columns: 1fr;
       }
+      .roll-ctrl-grid {
+        gap: 4px;
+      }
+      .roll-ctrl-cell {
+        padding: 4px;
+      }
       .npc-attr-roll-grid {
         grid-template-columns: repeat(3, minmax(0, 1fr));
       }
@@ -6053,71 +6439,16 @@
         grid-template-columns: 1fr !important;
       }
       .bw-map-title-block h2 {
-        font-size: 15px;
-        letter-spacing: 0.14em;
+        font-size: 14px;
+        letter-spacing: 0.12em;
       }
       .bw-title-input {
         font-size: 17px !important;
-        padding: 10px 14px 8px;
+        padding: 8px 10px;
       }
       .bw-editor-canvas {
-        padding: 14px 14px 32px;
+        padding: 14px 12px 32px;
         font-size: 16px;
-      }
-      .modal-win,
-      .floating-card {
-        width: calc(100vw - 20px) !important;
-        max-width: calc(100vw - 20px) !important;
-        max-height: 88dvh !important;
-        overflow-y: auto;
-      }
-      .aaa-action-btn {
-        min-height: 36px;
-      }
-      .subview-body.is-vtt-mode {
-        height: calc(100dvh - 118px);
-        min-height: 460px;
-      }
-      .vtt-toolbar-left {
-        left: 6px;
-        top: auto;
-        bottom: 8px;
-        right: 6px;
-        flex-direction: row;
-        overflow-x: auto;
-        -webkit-overflow-scrolling: touch;
-        justify-content: flex-start;
-      }
-      .vtt-tool-btn {
-        flex-shrink: 0;
-      }
-      .vtt-tool-sep {
-        width: 1px;
-        height: 26px;
-        margin: 0 2px;
-      }
-      .vtt-hud-top {
-        left: 8px;
-        right: 8px;
-        top: 8px;
-      }
-      .vtt-subbar {
-        left: 8px;
-        right: 8px;
-        top: 54px;
-        max-width: calc(100% - 16px);
-      }
-      .vtt-bottom-left {
-        left: 8px;
-        bottom: 62px;
-      }
-      .vtt-drawer {
-        left: 8px;
-        right: 8px;
-        top: 52px;
-        bottom: 62px;
-        width: auto;
-        max-width: none;
       }
     }
   </style>
@@ -6212,7 +6543,14 @@
     </header>
 
     <!-- PALCO CENTRAL 16:9 EM 3 COLUNAS (+ OVERLAY ANATÔMICO E ORBITAL) -->
-    <div class="aaa-stage-grid" id="sheetStageGrid">
+    <div class="aaa-stage-grid mob-pane-powers" id="sheetStageGrid">
+      <!-- SELETOR RÁPIDO MOBILE (APENAS <= 900PX): PODERES | ATRIBUTOS | INSPEÇÃO & DADOS -->
+      <div class="mobile-sheet-switcher" id="mobileSheetSwitcher" role="tablist" aria-label="Painéis da Ficha no Celular">
+        <button type="button" class="mss-btn is-active" data-mob-pane="powers">PODERES</button>
+        <button type="button" class="mss-btn" data-mob-pane="attrs">ATRIBUTOS</button>
+        <button type="button" class="mss-btn" data-mob-pane="inspect">DADOS &amp; INFO</button>
+      </div>
+
       <!-- ESQUERDA: MEDALHÕES EM LOSANGO (ÚNICO SELETOR) + ÁRVORE -->
       <aside class="left-skill-column orn-plate">
         <div class="powerset-medallions" id="powerSetMedallions"></div>
@@ -6309,6 +6647,7 @@
         <div class="vitals-compact-rack orn-plate orn-plate-subtle" id="vitalsCompactRack"></div>
 
         <article class="detail-inspector-box orn-plate" id="detailInspectorBox">
+          <button type="button" class="mobile-inspect-back" id="mobileInspectBackBtn">← VOLTAR AOS PODERES</button>
           <div class="detail-scroll" id="detailScrollArea"></div>
           <div class="detail-actions-bar" id="detailActionsBar"></div>
         </article>
@@ -6428,6 +6767,34 @@
       <footer class="modal-win-foot" id="modalWinFoot"></footer>
     </div>
   </div>
+
+  <!-- BARRA DE NAVEGAÇÃO INFERIOR ESTILO APP NATIVO (EXCLUSIVA MOBILE <= 900PX) -->
+  <nav class="mobile-bottom-nav view-hidden" id="mobileBottomNav" aria-label="Navegação Mobile">
+    <button type="button" class="mbn-btn" data-mbn-go="sheet">
+      <img class="ico-gold" src="./icons/ffffff/transparent/1x1/lorc/visored-helm.svg" alt="" />
+      <span>FICHA</span>
+    </button>
+    <button type="button" class="mbn-btn" data-mbn-go="vtt">
+      <img class="ico-gold" src="./icons/ffffff/transparent/1x1/lorc/scroll-unfurled.svg" alt="" />
+      <span>MESA</span>
+    </button>
+    <button type="button" class="mbn-btn" data-mbn-go="compendium">
+      <img class="ico-gold" src="./icons/ffffff/transparent/1x1/delapouite/bookshelf.svg" alt="" />
+      <span>COMPÊNDIO</span>
+    </button>
+    <button type="button" class="mbn-btn" data-mbn-go="mural">
+      <img class="ico-gold" src="./icons/ffffff/transparent/1x1/lorc/crystal-eye.svg" alt="" />
+      <span>MURAL</span>
+    </button>
+    <button type="button" class="mbn-btn view-hidden" id="mbnNpcsBtn" data-mbn-go="npcs">
+      <img class="ico-gold" src="./icons/ffffff/transparent/1x1/lorc/crowned-skull.svg" alt="" />
+      <span>NPCS</span>
+    </button>
+    <button type="button" class="mbn-btn view-hidden" id="mbnMasterBtn" data-mbn-go="master">
+      <img class="ico-gold" src="./icons/ffffff/transparent/1x1/lorc/laurel-crown.svg" alt="" />
+      <span>MESTRE</span>
+    </button>
+  </nav>
 
   <!-- FILTRO SVG REAL DE MOTION BLUR HORIZONTAL (MOVING BLUR ANAMÓRFICO 60FPS) -->
   <svg width="0" height="0" style="position:absolute; pointer-events:none;" aria-hidden="true">
@@ -8141,6 +8508,8 @@
         rollFocusSpend: 0,
         rollDeductFocus: true,
         rollManualAttr: "melee",
+        mobileSheetPane: "powers",
+        mobileSheetPrevPane: "powers",
         cmpCat: "powers",
         cmpQuery: "",
         cmpSubFilter: "ALL",
@@ -9982,6 +10351,10 @@
               state.selectedInspect = { kind: "power", id: btn.dataset.nodeId, treeState: btn.dataset.nodeState };
               resetRollControlsForInspect(hero, state.selectedInspect);
               syncSelectionOnly(hero);
+              if (window.innerWidth <= 900) {
+                state.mobileSheetPrevPane = "powers";
+                setMobileSheetPane("inspect", true);
+              }
             });
           });
           return;
@@ -10185,6 +10558,10 @@
             state.selectedInspect = { kind: "attr", id: b.dataset.attrPick };
             resetRollControlsForInspect(hero, state.selectedInspect);
             syncSelectionOnly(hero);
+            if (window.innerWidth <= 900) {
+              state.mobileSheetPrevPane = "attrs";
+              setMobileSheetPane("inspect", true);
+            }
           });
         });
       }
@@ -10735,6 +11112,65 @@
       /* ========================================================================
          NAVEGAÇÃO ENTRE LOGIN, FICHA AAA & SUB-VIEWS (GALERIA, COMPÊNDIO, MURAL, MESTRE)
          ======================================================================== */
+      function setMobileSheetPane(pane, scrollToTop = false) {
+        const valid = ["powers", "attrs", "inspect"].includes(pane) ? pane : "powers";
+        if (valid !== "inspect") state.mobileSheetPrevPane = valid;
+        state.mobileSheetPane = valid;
+        const grid = document.getElementById("sheetStageGrid");
+        if (grid) {
+          grid.classList.remove("mob-pane-powers", "mob-pane-attrs", "mob-pane-inspect");
+          grid.classList.add(`mob-pane-${valid}`);
+        }
+        document.querySelectorAll("#mobileSheetSwitcher [data-mob-pane]").forEach((b) => {
+          b.classList.toggle("is-active", b.dataset.mobPane === valid);
+        });
+        const backBtn = document.getElementById("mobileInspectBackBtn");
+        if (backBtn) {
+          backBtn.textContent = state.mobileSheetPrevPane === "attrs" ? "← VOLTAR AOS ATRIBUTOS" : "← VOLTAR AOS PODERES";
+        }
+        if (scrollToTop && window.innerWidth <= 900) {
+          const box = document.getElementById("detailInspectorBox");
+          if (box && valid === "inspect") {
+            box.scrollIntoView({ behavior: "smooth", block: "nearest" });
+          }
+        }
+      }
+
+      function syncMobileUi() {
+        const nav = document.getElementById("mobileBottomNav");
+        const subShell = document.getElementById("screenSubview");
+        if (subShell) {
+          subShell.classList.toggle("is-vtt-shell", state.screen === "subview" && state.subview === "vtt");
+        }
+        if (nav) {
+          const showNav = Boolean(state.user && (state.screen === "sheet" || state.screen === "subview"));
+          nav.classList.toggle("view-hidden", !showNav);
+          const gm = isGM();
+          const nBtn = document.getElementById("mbnNpcsBtn");
+          const mBtn = document.getElementById("mbnMasterBtn");
+          if (nBtn) nBtn.classList.toggle("view-hidden", !gm);
+          if (mBtn) mBtn.classList.toggle("view-hidden", !gm);
+
+          const activeKey = state.screen === "sheet"
+            ? "sheet"
+            : state.subview === "gallery"
+              ? "sheet"
+              : state.subview;
+          nav.querySelectorAll("[data-mbn-go]").forEach((b) => {
+            const on = b.dataset.mbnGo === activeKey;
+            b.classList.toggle("is-active", on);
+            const img = b.querySelector("img");
+            if (img) {
+              img.classList.toggle("ico-emerald", on);
+              img.classList.toggle("ico-gold", !on);
+            }
+          });
+        }
+        if (state.screen === "sheet") {
+          setMobileSheetPane(state.mobileSheetPane || "powers", false);
+        }
+      }
+
       function setScreen(scr) {
         hideHoverTooltip();
         if (typeof removeLibImgFloatBar === "function") removeLibImgFloatBar();
@@ -10749,6 +11185,7 @@
         }
         if (scr === "subview") renderSubview();
         if (scr === "builder") renderBuilder();
+        syncMobileUi();
       }
 
       /* ========================================================================
@@ -11491,6 +11928,7 @@
         if (typeof removeLibImgFloatBar === "function") removeLibImgFloatBar();
         document.getElementById("subviewUserFoot").textContent = state.user ? `${state.user.username} · ${state.user.subtitle}` : "";
         body.classList.toggle("is-vtt-mode", state.subview === "vtt");
+        syncMobileUi();
 
         document.querySelectorAll("#screenSubview [data-open-subview]").forEach((b) => {
           b.classList.toggle("active", b.dataset.openSubview === state.subview);
@@ -17362,6 +17800,36 @@
         triggerMovingBlur(document.getElementById("sheetStageGrid"), -1, 18, 300, true);
       });
       document.getElementById("subLogoutBtn").addEventListener("click", logout);
+
+      /* Navegação Inferior Estilo App & Seletor Tátil da Ficha (Mobile) */
+      document.querySelectorAll("#mobileSheetSwitcher [data-mob-pane]").forEach((b) => {
+        b.addEventListener("click", () => {
+          SFX.play("tab");
+          setMobileSheetPane(b.dataset.mobPane, false);
+        });
+      });
+      const mobBackInspect = document.getElementById("mobileInspectBackBtn");
+      if (mobBackInspect) {
+        mobBackInspect.addEventListener("click", () => {
+          SFX.play("tabSlidePrev");
+          setMobileSheetPane(state.mobileSheetPrevPane || "powers", false);
+        });
+      }
+      document.querySelectorAll("#mobileBottomNav [data-mbn-go]").forEach((b) => {
+        b.addEventListener("click", () => {
+          const target = b.dataset.mbnGo;
+          SFX.play("tab");
+          if (target === "sheet") {
+            if (state.screen === "sheet") {
+              openSubview("gallery");
+            } else {
+              setScreen("sheet");
+            }
+          } else {
+            openSubview(target);
+          }
+        });
+      });
       document.getElementById("modalWinClose").addEventListener("click", () => { SFX.play("hover"); document.getElementById("modalOverlay").classList.add("view-hidden"); });
       document.getElementById("modalOverlay").addEventListener("click", (e) => {
         if (e.target === e.currentTarget) { SFX.play("hover"); e.currentTarget.classList.add("view-hidden"); }
