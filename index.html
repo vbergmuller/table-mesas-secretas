@@ -12771,6 +12771,28 @@
           }
         };
 
+        const placeCaretBesideFigure = (fig) => {
+          if (!fig || !canvas.contains(fig)) return;
+          let target = fig.nextElementSibling;
+          if (!target || target.matches("figure.lib-float-img, hr")) {
+            target = document.createElement("p");
+            target.innerHTML = "<br>";
+            fig.insertAdjacentElement("afterend", target);
+          }
+          selectFigure(null);
+          canvas.focus();
+          const range = document.createRange();
+          range.selectNodeContents(target);
+          range.collapse(true);
+          const sel = window.getSelection();
+          if (sel) {
+            sel.removeAllRanges();
+            sel.addRange(range);
+          }
+          saveSelection();
+          scheduleSave();
+        };
+
         const ensureFigureHandles = () => {
           canvas.querySelectorAll("figure.lib-float-img").forEach((fig) => {
             fig.setAttribute("contenteditable", "false");
@@ -12779,6 +12801,11 @@
               h.className = "lib-img-resize-handle";
               h.title = "Arraste para redimensionar";
               fig.appendChild(h);
+            }
+            if (!fig.nextElementSibling || fig.nextElementSibling.matches("figure.lib-float-img")) {
+              const p = document.createElement("p");
+              p.innerHTML = "<br>";
+              fig.insertAdjacentElement("afterend", p);
             }
           });
         };
@@ -12823,6 +12850,7 @@
             <span style="width:1px; height:16px; background:rgba(191,162,102,0.28); margin:0 2px;"></span>
             <button type="button" class="lib-img-fb-btn" data-ia="move-up" title="Mover imagem para o parágrafo anterior">↑</button>
             <button type="button" class="lib-img-fb-btn" data-ia="move-dn" title="Mover imagem para o próximo parágrafo">↓</button>
+            <button type="button" class="lib-img-fb-btn is-active" data-ia="write-next" title="Colocar o cursor de texto ao lado desta imagem">ESCREVER AO LADO</button>
             <button type="button" class="lib-img-fb-btn" data-ia="caption" title="Editar legenda">LEGENDA</button>
             <button type="button" class="lib-img-fb-btn is-danger" data-ia="delete" title="Remover imagem">EXCLUIR</button>
           `;
@@ -12857,6 +12885,9 @@
               } else if (act === "move-dn") {
                 const next = fig.nextElementSibling;
                 if (next && canvas.contains(next)) canvas.insertBefore(next, fig);
+              } else if (act === "write-next") {
+                placeCaretBesideFigure(fig);
+                return;
               } else if (act === "caption") {
                 const fc = fig.querySelector("figcaption");
                 const cur = fc ? fc.textContent : "";
@@ -12926,6 +12957,36 @@
             selectFigure(fig);
           } else {
             selectFigure(null);
+            /* Se clicou no espaço vazio ao lado de uma imagem flutuante, posiciona o cursor ao lado dela! */
+            if (e.target === canvas) {
+              const figs = [...canvas.querySelectorAll("figure.lib-float-img.wrap-left, figure.lib-float-img.wrap-right")];
+              const hitFig = figs.find((f) => {
+                const r = f.getBoundingClientRect();
+                return e.clientY >= r.top - 12 && e.clientY <= r.bottom + 12;
+              });
+              if (hitFig) {
+                e.preventDefault();
+                placeCaretBesideFigure(hitFig);
+              }
+            }
+          }
+        });
+
+        /* Ao dar Enter no final de um parágrafo logo antes de uma imagem flutuante, entra ao lado da imagem em vez de empurrá-la */
+        canvas.addEventListener("keydown", (e) => {
+          if (e.key !== "Enter" || e.shiftKey) return;
+          const sel = window.getSelection();
+          if (!sel || !sel.isCollapsed || !sel.rangeCount) return;
+          let block = sel.anchorNode;
+          while (block && block.parentNode !== canvas) block = block.parentNode;
+          if (!block || !block.nextElementSibling || !block.nextElementSibling.matches("figure.lib-float-img.wrap-left, figure.lib-float-img.wrap-right")) return;
+          const r = sel.getRangeAt(0);
+          const tail = document.createRange();
+          tail.selectNodeContents(block);
+          tail.setStart(r.endContainer, r.endOffset);
+          if (tail.toString().trim() === "") {
+            e.preventDefault();
+            placeCaretBesideFigure(block.nextElementSibling);
           }
         });
 
@@ -13087,13 +13148,13 @@
                 } else {
                   canvas.prepend(fig);
                 }
-                if (!fig.nextSibling) {
+                if (!fig.nextElementSibling || fig.nextElementSibling.matches("figure.lib-float-img")) {
                   const p = document.createElement("p");
                   p.innerHTML = "<br>";
-                  canvas.appendChild(p);
+                  fig.insertAdjacentElement("afterend", p);
                 }
                 SFX.play("acquire");
-                selectFigure(fig);
+                placeCaretBesideFigure(fig);
                 scheduleSave();
               });
               return;
